@@ -24,13 +24,7 @@ foreach ($m in Get-ChildItem mods -Directory | Where-Object { Test-Path "$_\lang
     & "$PSScriptRoot\tools\check-lang.ps1" "$m\lang" (Get-ChildItem "$m\*" -Include *.cpp, *.h, *.rc)
     if ($LASTEXITCODE) { exit 1 }
 }
-# The version is in common\util.h; the menu's DLL and the README say it too.
-$version = [regex]::Match((Get-Content common\util.h -Raw), 'TRML_VERSION L"([\d.]+)"').Groups[1].Value
-$rc = Get-Content menu\menu.rc -Raw
-if (-not ($rc.Contains("`"$version`"") -and $rc.Contains("FILEVERSION $($version.Replace('.', ',')),0") -and
-          (Get-Content README.md -Raw).Contains("Versione $version."))) {
-    Write-Host "the version is $version in common\util.h, but not in menu\menu.rc or README.md" -ForegroundColor Red; exit 1
-}
+& "$PSScriptRoot\tools\version.ps1" | Out-Null   # (it stops if the version is not the same everywhere)
 $goal = if ($Test) { 'tests' } else { 'all' }
 & mingw32-make --no-print-directory -O "-j$env:NUMBER_OF_PROCESSORS" $goal
 if ($LASTEXITCODE) { Write-Host 'BUILD FAILED' -ForegroundColor Red; exit 1 }

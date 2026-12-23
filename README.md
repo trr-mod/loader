@@ -44,6 +44,8 @@ In `dist\` c'è una cartella per gioco, come nel gioco:
 
 ## Installare
 
+Scarica lo zip dell'ultima versione dalle [Release](../../releases/latest) ed estrailo in una cartella qualsiasi, non in quella del gioco.
+
 A gioco chiuso, per ogni gioco che ti interessa. Qui i nomi sono quelli di Tomb Raider I; per il secondo sono `2` e
 `tomb2.dll`, per il terzo `3` e `tomb3.dll`.
 
@@ -122,6 +124,16 @@ installa nulla e per toglierlo basta cancellare la cartella.
 Le prove lavorano su copie in `build\run-...`; la cartella del gioco viene solo letta. Se il gioco non c'è, quelle che ne hanno
 bisogno vengono saltate; se è altrove, indicala con `-Game`. `build\` si può cancellare quando si vuole.
 
+## Pubblicare una versione
+
+1. Cambia la versione in `common\util.h`, in `menu\menu.rc` (due volte) e in questo README ("Versione ..."): se non coincidono, `build.ps1` si ferma e lo dice.
+2. Prova con `.\build.ps1 -Test` e nel gioco: su GitHub il gioco non c'è, e le prove che ne hanno bisogno vengono saltate.
+3. Fai il commit e il push su `main`.
+
+GitHub compila, esegue le altre prove e pubblica la versione tra le [Release](../../releases), con il tag `v<versione>`, lo zip di
+`dist` e l'elenco dei commit dalla versione precedente. Un push che non cambia la versione non pubblica nulla. Il lavoro è in
+[release.yml](.github/workflows/release.yml); lo stesso zip si fa qui con `.\tools\package.ps1`, che lo mette in `build\`.
+
 ## Scrivere una mod
 
     .\tools\new-mod.ps1 -Name torcia -Title 'Torcia' -Author 'io'
@@ -189,7 +201,13 @@ per cui la mod ha gli indirizzi. Quale sta girando lo dice `trml::game()`.
 | `mods` | la mod di esempio; ogni cartella qui dentro diventa una DLL |
 | `template` | da cui `tools\new-mod.ps1` crea una mod nuova |
 | `tests` | le prove |
-| `tools` | il compilatore, il controllo delle traduzioni, `new-mod.ps1` |
+| `tools` | il compilatore, il controllo delle traduzioni, la versione e lo zip, `new-mod.ps1` |
+
+## Crediti
+
+L'ispirazione viene da [Tomb Raider Remastered Remastered](https://github.com/linerec/tr1-remastered-remastered) di
+[linerec](https://github.com/linerec): da lì arrivano il menu unico per tutte le funzioni, il suo stile, gli agganci al gioco e gli indirizzi di Tomb Raider I.
+Grazie per averlo pubblicato come progetto open source.
 
 ## Licenza
 

@@ -29,7 +29,9 @@ foreach ($f in Get-ChildItem $from -Recurse -File -Force) {
 New-Item -ItemType Directory -Force "$dir\sdk" | Out-Null
 Copy-Item "$loader\sdk\trml.h", "$loader\sdk\trml.hpp", "$loader\LICENSE" "$dir\sdk"
 Copy-Item "$loader\tests\check.h" "$dir\tests"
-Copy-Item "$loader\tools\get-toolchain.ps1", "$loader\tools\check-lang.ps1" "$dir\tools"
+Copy-Item "$loader\tools\get-toolchain.ps1", "$loader\tools\check-lang.ps1", "$loader\tools\version.ps1", "$loader\tools\package.ps1" "$dir\tools"
+New-Item -ItemType Directory -Force "$dir\.github\workflows" | Out-Null
+Copy-Item "$loader\.github\workflows\release.yml" "$dir\.github\workflows"
 Copy-Item "$loader\.gitattributes", "$loader\.gitignore" $dir
 
 if (Get-Command git -ErrorAction Ignore) {

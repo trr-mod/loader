@@ -14,6 +14,8 @@ Versione 0.1.
 
 ## Installare
 
+Scarica lo zip dell'ultima versione dalle [Release](../../releases/latest) ed estrailo in una cartella qualsiasi, non in quella del gioco.
+
 Serve prima **TR Mod Loader @LOADER@ o successivo** (repository `tr-mod-loader`). Poi, a gioco chiuso:
 
 1. copia il contenuto di `dist\1` nella cartella `1` del gioco per Tomb Raider I, quello di `dist\2` nella `2` per il II
@@ -47,6 +49,16 @@ La prova carica la mod nel loader compilato, accanto a una copia del gioco che n
 `sdk\` è una copia di quella del loader. Per aggiornarla, con le due repository affiancate: `.\tools\update-sdk.ps1`. Una mod
 compilata con un SDK più nuovo del loader installato non parte, e il menu lo dice.
 
+## Pubblicare una versione
+
+1. Cambia la versione in `src\@NAME@.cpp` (`TRML_MOD`), in `src\@NAME@.rc` (due volte) e in questo README ("Versione ..."): se non coincidono, `build.ps1` si ferma e lo dice.
+2. Prova con `.\build.ps1 -Test` e nel gioco: su GitHub il gioco non c'è, e le prove che ne hanno bisogno vengono saltate.
+3. Fai il commit e il push su `main`.
+
+GitHub compila, esegue le altre prove e pubblica la versione tra le [Release](../../releases), con il tag `v<versione>`, lo zip di
+`dist` e l'elenco dei commit dalla versione precedente. Un push che non cambia la versione non pubblica nulla. Il lavoro è in
+[release.yml](.github/workflows/release.yml); lo stesso zip si fa qui con `.\tools\package.ps1`, che lo mette in `build\`.
+
 ## Cartelle
 
 | | |
@@ -55,7 +67,7 @@ compilata con un SDK più nuovo del loader installato non parte, e il menu lo di
 | `lang` | le traduzioni |
 | `sdk` | l'interfaccia con il loader |
 | `tests` | le prove |
-| `tools` | il compilatore, il controllo delle traduzioni, `update-sdk.ps1` |
+| `tools` | il compilatore, il controllo delle traduzioni, la versione e lo zip, `update-sdk.ps1` |
 
 ## Licenza
 
