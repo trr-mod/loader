@@ -15,7 +15,7 @@
 
 namespace trml {
 
-enum ModState { MOD_OFF, MOD_LOADED, MOD_FAILED, MOD_MISSING };
+enum ModState { MOD_OFF, MOD_LOADED, MOD_FAILED };
 enum ModKind { KIND_SDK, KIND_GENERIC, KIND_MENU };   // generic: a DLL that knows nothing of this loader
 
 constexpr int LANGS = 20;
@@ -41,11 +41,12 @@ struct Row {
 
 struct TrmlMod {
     std::string id;
-    std::wstring file, name, version, author, error;
+    std::wstring file, name, version, author, error;   // error: why it does not run, or could not
     std::wstring about;        // the description in the file's properties
     int kind = trml::KIND_SDK;
     int state = trml::MOD_OFF;
     bool wanted = false;       // switched on in loader.ini at this start
+    bool unfit = false;        // it cannot run here, whatever is tried (another game, a newer loader...): it cannot be switched on
     bool describing = false;   // inside trml_mod_init: rows may be added
     std::wstring title, desc;
     int accent = TRML_GOLD;
@@ -71,6 +72,7 @@ double normalise(const Row& r, double v);             // inside its range, on it
 double value_of(TrmlMod& m, const char* id);
 bool set_value(TrmlMod& m, const char* id, double v);   // by the mod: no callback
 bool set_text(TrmlMod& m, const char* id, const char* text);
+bool set_desc(TrmlMod& m, const char* id, const char* desc);
 bool set_enabled(TrmlMod& m, const char* id, bool on);
 
 // By the player, any thread: takes effect at once, the mod hears of it from flush_events().

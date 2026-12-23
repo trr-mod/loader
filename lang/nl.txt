@@ -22,11 +22,12 @@ As in the game = Zoals in het spel
 Open with the controller = Openen met de controller
 Both sticks pressed together open and close the menu (Xbox-type controllers). = Beide sticks tegelijk indrukken opent en sluit het menu (controllers van het type Xbox).
 Mods in the mods folder = Mods in de map mods
-Loaded. = Geladen.
-Loaded. It does not use this menu, so it has no page here. = Geladen. Deze mod gebruikt dit menu niet en heeft hier dus geen pagina.
-This menu. Once it is off, only loader.ini brings it back: menu.dll=1 under [mods]. = Dit menu. Eenmaal uitgeschakeld komt het alleen via loader.ini terug: menu.dll=1 onder [mods].
-Not loaded. = Niet geladen.
-This file is no longer in the mods folder. = Dit bestand staat niet meer in de map mods.
+Loaded = Geladen
+Not loaded = Niet geladen
+Version: = Versie:
+Author: = Auteur:
+It does not use this menu, so it has no page here. = Deze mod gebruikt dit menu niet en heeft hier dus geen pagina.
+Once it is off, only loader.ini brings it back: menu.dll=1 under [mods]. = Eenmaal uitgeschakeld komt het alleen via loader.ini terug: menu.dll=1 onder [mods].
 Not running: = Werkt niet:
 Start the game again to apply the changes. = Start het spel opnieuw om de wijzigingen toe te passen.
 Move = Verplaatsen
@@ -34,6 +35,7 @@ Loaded: %d = Geladen: %d
 With errors: %d = Met fouten: %d
 Mods = Mods
 it is for another game = hij is voor een ander spel
+it is not a 64-bit DLL = het is geen 64-bits DLL
 it needs a newer version of the loader = hij heeft een nieuwere versie van de loader nodig
 it belongs to another version of the loader = hij hoort bij een andere versie van de loader
 its description is broken = zijn beschrijving is beschadigd

@@ -22,11 +22,12 @@ As in the game = Как в игре
 Open with the controller = Открывать контроллером
 Both sticks pressed together open and close the menu (Xbox-type controllers). = Одновременное нажатие обоих стиков открывает и закрывает меню (контроллеры типа Xbox).
 Mods in the mods folder = Моды в папке mods
-Loaded. = Загружен.
-Loaded. It does not use this menu, so it has no page here. = Загружен. Он не использует это меню, поэтому страницы здесь нет.
-This menu. Once it is off, only loader.ini brings it back: menu.dll=1 under [mods]. = Это меню. Если его выключить, вернуть можно только через loader.ini: menu.dll=1 в разделе [mods].
-Not loaded. = Не загружен.
-This file is no longer in the mods folder. = Этого файла больше нет в папке mods.
+Loaded = Загружен
+Not loaded = Не загружен
+Version: = Версия:
+Author: = Автор:
+It does not use this menu, so it has no page here. = Он не использует это меню, поэтому страницы здесь нет.
+Once it is off, only loader.ini brings it back: menu.dll=1 under [mods]. = Если его выключить, вернуть можно только через loader.ini: menu.dll=1 в разделе [mods].
 Not running: = Не работает:
 Start the game again to apply the changes. = Перезапустите игру, чтобы применить изменения.
 Move = Сдвинуть
@@ -34,6 +35,7 @@ Loaded: %d = Загружено: %d
 With errors: %d = С ошибками: %d
 Mods = Моды
 it is for another game = он для другой игры
+it is not a 64-bit DLL = это не 64-разрядная DLL
 it needs a newer version of the loader = ему нужна более новая версия загрузчика
 it belongs to another version of the loader = он относится к другой версии загрузчика
 its description is broken = его описание повреждено

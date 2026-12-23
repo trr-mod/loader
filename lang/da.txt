@@ -22,11 +22,12 @@ As in the game = Som i spillet
 Open with the controller = Åbn med controlleren
 Both sticks pressed together open and close the menu (Xbox-type controllers). = Begge pinde trykket ind samtidig åbner og lukker menuen (controllere af Xbox-typen).
 Mods in the mods folder = Mods i mappen mods
-Loaded. = Indlæst.
-Loaded. It does not use this menu, so it has no page here. = Indlæst. Den bruger ikke denne menu og har derfor ingen side her.
-This menu. Once it is off, only loader.ini brings it back: menu.dll=1 under [mods]. = Denne menu. Når den er slået fra, kan kun loader.ini hente den tilbage: menu.dll=1 under [mods].
-Not loaded. = Ikke indlæst.
-This file is no longer in the mods folder. = Filen er ikke længere i mappen mods.
+Loaded = Indlæst
+Not loaded = Ikke indlæst
+Version: = Version:
+Author: = Forfatter:
+It does not use this menu, so it has no page here. = Den bruger ikke denne menu og har derfor ingen side her.
+Once it is off, only loader.ini brings it back: menu.dll=1 under [mods]. = Når den er slået fra, kan kun loader.ini hente den tilbage: menu.dll=1 under [mods].
 Not running: = Kører ikke:
 Start the game again to apply the changes. = Start spillet igen for at anvende ændringerne.
 Move = Flyt
@@ -34,6 +35,7 @@ Loaded: %d = Indlæst: %d
 With errors: %d = Med fejl: %d
 Mods = Mods
 it is for another game = den er til et andet spil
+it is not a 64-bit DLL = det er ikke en 64-bit DLL
 it needs a newer version of the loader = den kræver en nyere version af loaderen
 it belongs to another version of the loader = den hører til en anden version af loaderen
 its description is broken = dens beskrivelse er beskadiget

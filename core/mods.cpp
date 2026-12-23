@@ -7,6 +7,7 @@
 #include "hooks.h"
 #include "lang.h"
 #include "model.h"
+#include "peek.h"
 #include "strings.h"
 #include "views.h"
 
@@ -38,6 +39,7 @@ int host_row(TrmlMod* m, const TrmlRow* r) {
 double host_get(TrmlMod* m, const char* id) { return value_of(*m, id); }
 int host_set(TrmlMod* m, const char* id, double v) { return set_value(*m, id, v); }
 int host_set_text(TrmlMod* m, const char* id, const char* t) { return set_text(*m, id, t); }
+int host_set_desc(TrmlMod* m, const char* id, const char* t) { return set_desc(*m, id, t); }
 int host_set_enabled(TrmlMod* m, const char* id, int on) { return set_enabled(*m, id, on != 0); }
 
 int host_on_tick(TrmlMod* m, TrmlTickFn fn, void* user) {
@@ -83,7 +85,8 @@ int host_hook(TrmlMod* m, uint32_t rva, const uint8_t* expect, int32_t size, con
 
 const TrmlHost kHost = {sizeof(TrmlHost), TRML_API,      host_log,    host_page,     host_row,  host_get,  host_set,
                         host_set_text,    host_set_enabled, host_on_tick, host_in_level, host_game, host_base, host_language,
-                        host_view,        host_show,     host_value_text, host_hook,  host_text};
+                        host_view,        host_show,     host_value_text, host_hook,  host_text,
+                        host_set_desc};
 
 // ---- starting one ----
 
@@ -97,6 +100,25 @@ struct Start {
 void call_info(void* p) { auto* s = static_cast<Start*>(p); s->got = s->info(); }
 void call_init(void* p) { auto* s = static_cast<Start*>(p); s->ok = s->init(&kHost, s->mod); }
 
+void introduce(TrmlMod& m, const TrmlModInfo& i) {
+    m.name = m.title = wide(i.name);
+    if (i.version && *i.version) m.version = wide(i.version);   // (else what the file's properties say)
+    if (i.author && *i.author) m.author = wide(i.author);
+}
+
+// Why it can never run here, as it is; "": it may.
+std::string unfit(const TrmlModInfo& i) {
+    if (i.api > TRML_API) return "it needs a newer version of the loader";
+    if (!(i.games & game::which->bit)) return "it is for another game";
+    if (!valid_id(i.id) || !i.name || std::string(i.id) == "loader") return "its description is broken";
+    return "";
+}
+std::string unfit(const Peek& p, DWORD error) {
+    if (error == ERROR_BAD_EXE_FORMAT) return "it is not a 64-bit DLL";
+    if (p.info != p.init) return "one of its two exports is missing";
+    return p.about ? unfit(*p.about) : "";
+}
+
 // "" when it runs, else why not.
 std::string start_mod(TrmlMod& m, HMODULE dll, const std::wstring& folder) {
     Start s = {reinterpret_cast<TrmlModInfoFn>(reinterpret_cast<void*>(GetProcAddress(dll, "trml_mod_info"))),
@@ -105,15 +127,13 @@ std::string start_mod(TrmlMod& m, HMODULE dll, const std::wstring& folder) {
     unsigned long code = 0;
     if (!guarded(call_info, &s, &code) || !s.got || s.got->size < sizeof(TrmlModInfo)) return "its description is broken";
     const TrmlModInfo& i = *s.got;
-    if (i.api > TRML_API) return "it needs a newer version of the loader";
-    if (!(i.games & game::which->bit)) return "it is for another game";
-    if (!valid_id(i.id) || !i.name || std::string(i.id) == "loader") return "its description is broken";
+    const std::string never = unfit(i);
+    m.unfit = !never.empty();
+    if (m.unfit) return never;
     for (const TrmlMod& o : mods())
         if (&o != &m && o.id == i.id) return "a mod with the same id is already there (" + utf8(o.file) + ")";
     m.id = i.id;
-    m.name = m.title = wide(i.name);
-    m.version = wide(i.version);
-    m.author = wide(i.author);
+    introduce(m, i);
     m.ini = folder + wide(i.id) + L".ini";
     m.describing = true;
     const bool ran = guarded(call_init, &s, &code);
@@ -127,18 +147,21 @@ std::string start_mod(TrmlMod& m, HMODULE dll, const std::wstring& folder) {
 }
 
 // What a file says of itself in its properties; it is not run for this.
-std::wstring file_description(const std::wstring& path) {
+struct Properties { std::wstring description, version, author; };
+Properties file_properties(const std::wstring& path) {
     const DWORD size = GetFileVersionInfoSizeW(path.c_str(), nullptr);
     std::vector<BYTE> data(size);
     if (!size || !GetFileVersionInfoW(path.c_str(), 0, size, data.data())) return {};
     WORD* lang = nullptr;
-    wchar_t* text = nullptr;
     UINT n = 0;
     if (!VerQueryValueW(data.data(), L"\\VarFileInfo\\Translation", reinterpret_cast<void**>(&lang), &n) || n < 4) return {};
-    wchar_t what[64];
-    swprintf(what, 64, L"\\StringFileInfo\\%04x%04x\\FileDescription", lang[0], lang[1]);
-    if (!VerQueryValueW(data.data(), what, reinterpret_cast<void**>(&text), &n) || !n) return {};
-    return text;
+    const auto say = [&](const wchar_t* name) -> std::wstring {
+        wchar_t what[64];
+        wchar_t* text = nullptr;
+        swprintf(what, 64, L"\\StringFileInfo\\%04x%04x\\%ls", lang[0], lang[1], name);
+        return VerQueryValueW(data.data(), what, reinterpret_cast<void**>(&text), &n) && n ? text : L"";
+    };
+    return {say(L"FileDescription"), say(L"FileVersion"), say(L"CompanyName")};
 }
 
 // The loader's page is a mod's page like the others.
@@ -201,15 +224,29 @@ bool start_mods(const TrmlBoot& boot) {
         TrmlMod& m = mods().emplace_back();
         m.file = f.file;
         m.wanted = f.on != 0;
-        if (f.missing) {
-            m.state = MOD_MISSING;
-            continue;
-        }
-        m.about = file_description(folder + m.file);
+        const Properties file = file_properties(folder + m.file);
+        m.about = file.description;
+        m.version = file.version;
+        m.author = file.author;
         // (one that is off is only read, for what it says of itself)
-        HMODULE data = f.dll ? nullptr : LoadLibraryExW((folder + m.file).c_str(), nullptr, LOAD_LIBRARY_AS_DATAFILE);
+        HMODULE data = LoadLibraryExW((folder + m.file).c_str(), nullptr, LOAD_LIBRARY_AS_DATAFILE);
+        const DWORD error = f.dll ? 0 : f.error ? f.error : data ? 0 : GetLastError();
+        Peek p;
+        peek(data, p);
+        const std::string never = unfit(p, data && !p.x64 && !f.dll ? ERROR_BAD_EXE_FORMAT : error);
+        if (p.about) introduce(m, *p.about);
         load_words(m, f.dll ? f.dll : data);
         if (data) FreeLibrary(data);
+        if (!never.empty()) {
+            m.unfit = true;
+            if (f.on) {
+                fail(m, never);
+            } else {
+                m.error = wide(never.c_str());
+                log("%s: it cannot be switched on: %s", utf8(m.file).c_str(), never.c_str());
+            }
+            continue;
+        }
         if (!f.on) continue;
         if (!f.dll) {
             fail(m, "Windows cannot load the file (error " + std::to_string(f.error) + ")");

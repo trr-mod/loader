@@ -251,6 +251,11 @@ int main() {
     CHECK(value_of(a, "toggle") == 1);
     CHECK(set_enabled(a, "toggle", true) && set_text(a, "info", "nuovo") && !set_text(a, "toggle", "x"));
     CHECK(m.view(true).rows[7].value == L"nuovo");
+    const std::wstring first = m.view(true).desc;
+    const std::string on_row = a.rows[static_cast<size_t>(m.view(true).sel)].id;
+    CHECK(set_desc(a, on_row.c_str(), "one\ntwo") && m.view(true).desc == L"one\ntwo" && !set_desc(a, "nowhere", "x"));
+    CHECK(draw(m, 1920, 1080, nullptr));
+    CHECK(set_desc(a, on_row.c_str(), "") && m.view(true).desc.empty() && set_desc(a, on_row.c_str(), utf8(first).c_str()) && m.view(true).desc == first);
     CHECK(set_value(a, "slider", 12) && value_of(a, "slider") == 10 && !set_value(a, "info", 1));
     seen("");                                           // (no callback for what the mod set itself)
 
@@ -290,10 +295,14 @@ int main() {
     gen.kind = KIND_GENERIC;
     gen.state = MOD_LOADED;
     gen.wanted = true;
-    TrmlMod& gone = mods().emplace_back();
-    gone.file = L"sparita.dll";
-    gone.state = MOD_MISSING;
-    files_add_rows();                                   // 0 menu_key, 1 heading, 2 a, 3 b, 4 off, 5 generica, 6 sparita
+    TrmlMod& no = mods().emplace_back();                // switched on in loader.ini, but for another game
+    no.file = L"altra.dll";
+    no.name = L"Un'altra";
+    no.wanted = no.unfit = true;
+    no.state = MOD_FAILED;
+    no.error = L"it is for another game";
+    a.author = L"Qualcuno";
+    files_add_rows();                                   // 0 menu_key, 1 heading, 2 a, 3 b, 4 off, 5 generica, 6 altra
     m.nav(NAV_ENTER);                                   // (selected since b left the list)
     CHECK(m.view(true).title == say(own, own.title) && own.rows.size() == 7 && !files_changed());
     m.nav(NAV_ENTER);
@@ -304,16 +313,26 @@ int main() {
     m.nav(NAV_DOWN);
     m.nav(NAV_RAISE);                                   // the first file: not past the heading
     CHECK(m.view(true).sel == 2 && m.view(true).warn.empty());
+    CHECK(m.view(true).rows[2].label == a.name);        // (the version is below)
+    CHECK(m.view(true).desc == L"a.dll  \u00B7  Caricata  \u00B7  Versione: 1.0  \u00B7  Autore: Qualcuno\n" + a.desc);
     m.nav(NAV_DOWN);
     CHECK(!m.view(true).warn.empty());                  // b crashed
     m.nav(NAV_DOWN);
-    CHECK(m.view(true).desc.find(off.about) == 0 && m.view(true).sub == say(own, own.desc));
+    CHECK(m.view(true).desc == L"off.dll  \u00B7  Non caricata\n" + off.about && m.view(true).sub == say(own, own.desc));
     m.nav(NAV_LOWER);                                   // off changes places with generica: nothing else gets loaded
     CHECK(m.view(true).sel == 5 && own.rows[4].user == &gen && own.rows[5].user == &off && !files_changed());
     m.nav(NAV_ENTER);                                   // on
     CHECK(files_changed() && m.view(true).sub == str(S_RESTART) && off.state == MOD_OFF);
-    const std::vector<ListEntry> want = {{L"a.dll", true}, {L"b.dll", true}, {L"generica.dll", true}, {L"off.dll", true}, {L"sparita.dll", false}};
+    const std::vector<ListEntry> want = {{L"a.dll", true}, {L"b.dll", true}, {L"generica.dll", true}, {L"off.dll", true}, {L"altra.dll", true}};
     CHECK(list_read(own.ini) == want);
+    // One that cannot run here: it is shown off and says why, and nothing switches it; its line in loader.ini stays.
+    m.nav(NAV_DOWN);
+    CHECK(m.view(true).sel == 6 && !m.view(true).rows[6].enabled && !m.view(true).rows[6].on);
+    CHECK(m.view(true).warn == L"Non attiva: \u00E8 per un altro gioco" && m.view(true).desc == L"altra.dll  \u00B7  Non caricata");
+    for (const Nav n : {NAV_ENTER, NAV_LEFT, NAV_RIGHT}) m.nav(n);
+    CHECK(draw(m, 1920, 1080, (dir + L"unfit.png").c_str()) && click(m, HIT_ITEM, 6, PART_ROW));
+    CHECK(!switch_file(6, false) && own.rows[6].value == 1 && list_read(own.ini) == want);
+    m.nav(NAV_UP);
     CHECK(draw(m, 1920, 1080, (dir + L"loader.png").c_str()));
     themes(m, dir);
     CHECK(click(m, HIT_ITEM, 5, PART_RAISE) && own.rows[4].user == &off && m.view(true).sel == 4);

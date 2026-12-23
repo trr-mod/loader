@@ -22,11 +22,12 @@ As in the game = 与游戏相同
 Open with the controller = 用控制器打开
 Both sticks pressed together open and close the menu (Xbox-type controllers). = 同时按下两个摇杆可打开或关闭菜单（Xbox 类型的控制器）。
 Mods in the mods folder = mods 文件夹中的模组
-Loaded. = 已加载。
-Loaded. It does not use this menu, so it has no page here. = 已加载。它不使用此菜单，因此这里没有它的页面。
-This menu. Once it is off, only loader.ini brings it back: menu.dll=1 under [mods]. = 就是此菜单。关闭后只能通过 loader.ini 恢复：在 [mods] 下写入 menu.dll=1。
-Not loaded. = 未加载。
-This file is no longer in the mods folder. = 此文件已不在 mods 文件夹中。
+Loaded = 已加载
+Not loaded = 未加载
+Version: = 版本：
+Author: = 作者：
+It does not use this menu, so it has no page here. = 它不使用此菜单，因此这里没有它的页面。
+Once it is off, only loader.ini brings it back: menu.dll=1 under [mods]. = 关闭后只能通过 loader.ini 恢复：在 [mods] 下写入 menu.dll=1。
 Not running: = 未运行：
 Start the game again to apply the changes. = 重新启动游戏以应用更改。
 Move = 移动
@@ -34,6 +35,7 @@ Loaded: %d = 已加载：%d
 With errors: %d = 有错误：%d
 Mods = 模组
 it is for another game = 它是用于其他游戏的
+it is not a 64-bit DLL = 不是 64 位 DLL
 it needs a newer version of the loader = 它需要更新版本的加载器
 it belongs to another version of the loader = 它属于其他版本的加载器
 its description is broken = 它的描述已损坏

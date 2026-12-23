@@ -22,11 +22,12 @@ As in the game = Ako v hre
 Open with the controller = Otvoriť ovládačom
 Both sticks pressed together open and close the menu (Xbox-type controllers). = Súčasné stlačenie oboch páčok otvorí a zatvorí ponuku (ovládače typu Xbox).
 Mods in the mods folder = Mody v priečinku mods
-Loaded. = Načítané.
-Loaded. It does not use this menu, so it has no page here. = Načítané. Nepoužíva túto ponuku, preto tu nemá stránku.
-This menu. Once it is off, only loader.ini brings it back: menu.dll=1 under [mods]. = Táto ponuka. Po vypnutí ju vráti iba loader.ini: menu.dll=1 v časti [mods].
-Not loaded. = Nenačítané.
-This file is no longer in the mods folder. = Tento súbor už v priečinku mods nie je.
+Loaded = Načítané
+Not loaded = Nenačítané
+Version: = Verzia:
+Author: = Autor:
+It does not use this menu, so it has no page here. = Nepoužíva túto ponuku, preto tu nemá stránku.
+Once it is off, only loader.ini brings it back: menu.dll=1 under [mods]. = Po vypnutí ju vráti iba loader.ini: menu.dll=1 v časti [mods].
 Not running: = Nebeží:
 Start the game again to apply the changes. = Zmeny sa prejavia po reštarte hry.
 Move = Presunúť
@@ -34,6 +35,7 @@ Loaded: %d = Načítané: %d
 With errors: %d = S chybami: %d
 Mods = Mody
 it is for another game = je určený pre inú hru
+it is not a 64-bit DLL = nie je to 64-bitová knižnica DLL
 it needs a newer version of the loader = potrebuje novšiu verziu loadera
 it belongs to another version of the loader = patrí k inej verzii loadera
 its description is broken = jeho popis je poškodený

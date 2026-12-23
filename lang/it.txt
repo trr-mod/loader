@@ -22,11 +22,12 @@ As in the game = Come nel gioco
 Open with the controller = Apri con il controller
 Both sticks pressed together open and close the menu (Xbox-type controllers). = Premendo insieme le due levette il menu si apre e si chiude (controller di tipo Xbox).
 Mods in the mods folder = Mod nella cartella mods
-Loaded. = Caricata.
-Loaded. It does not use this menu, so it has no page here. = Caricata. Non usa questo menu, quindi non ha una pagina.
-This menu. Once it is off, only loader.ini brings it back: menu.dll=1 under [mods]. = Questo menu. Una volta spento si riattiva solo da loader.ini: menu.dll=1 sotto [mods].
-Not loaded. = Non caricata.
-This file is no longer in the mods folder. = Questo file non è più nella cartella mods.
+Loaded = Caricata
+Not loaded = Non caricata
+Version: = Versione:
+Author: = Autore:
+It does not use this menu, so it has no page here. = Non usa questo menu, quindi non ha una pagina.
+Once it is off, only loader.ini brings it back: menu.dll=1 under [mods]. = Una volta spento si riattiva solo da loader.ini: menu.dll=1 sotto [mods].
 Not running: = Non attiva:
 Start the game again to apply the changes. = Riavvia il gioco per applicare le modifiche.
 Move = Sposta
@@ -34,6 +35,7 @@ Loaded: %d = Caricate: %d
 With errors: %d = Con errori: %d
 Mods = Mod
 it is for another game = è per un altro gioco
+it is not a 64-bit DLL = non è una DLL a 64 bit
 it needs a newer version of the loader = serve una versione più recente del loader
 it belongs to another version of the loader = appartiene a un'altra versione del loader
 its description is broken = la sua descrizione è danneggiata

@@ -21,7 +21,17 @@ std::wstring after(const std::wstring& what, const std::wstring& more) {   // "N
     return what + (what.empty() || what.back() >= 0x3000 ? L"" : L" ") + more;
 }
 
-std::wstring about(const TrmlMod& m) { return say(m, m.about); }
+// The file and what became of it, its version and author; then, on a new line, what it says of itself.
+std::wstring card(const TrmlMod& m) {
+    const wchar_t* const dot = L"  \u00B7  ";
+    std::wstring s = m.file + dot + str(m.state == MOD_LOADED ? S_MOD_LOADED : S_MOD_OFF);
+    if (!m.version.empty()) s += dot + after(str(S_MOD_VERSION), m.version);
+    if (!m.author.empty()) s += dot + after(str(S_MOD_AUTHOR), m.author);
+    const std::wstring& about = say(m, m.about.empty() ? m.desc : m.about);
+    if (!about.empty()) s += L"\n" + about;
+    if (m.state == MOD_LOADED && m.kind != KIND_SDK) s += L"\n" + str(m.kind == KIND_MENU ? S_MOD_MENU : S_MOD_GENERIC);
+    return s;
+}
 
 // Why a mod does not run, as loader.log has it in English: what is in brackets stays.
 std::wstring reason(const TrmlMod& m) {
@@ -258,10 +268,10 @@ View Menu::view(bool in_level) {
         rv.label = say(m, r.label);
         if (page_ == 0 && r.user) {
             const auto& of = *static_cast<const TrmlMod*>(r.user);
-            if (!of.name.empty()) rv.label = say(of, of.name) + (of.version.empty() ? L"" : L"  " + of.version);
+            if (!of.name.empty()) rv.label = say(of, of.name);
         }
         rv.enabled = r.enabled;
-        rv.on = r.value != 0;
+        rv.on = r.value != 0 && !(page_ == 0 && r.user && !r.enabled);   // (an unfit mod is off, whatever loader.ini wants)
         rv.movable = page_ == 0 && r.user;
         if (r.kind != TRML_HEADING) rv.value = value_text(m, r);
         if (r.kind == TRML_SLIDER) rv.frac = static_cast<float>((r.value - r.lo) / (r.hi - r.lo));
@@ -278,18 +288,11 @@ View Menu::view(bool in_level) {
             const std::wstring other = key_user(m, sel_);
             if (!other.empty()) v.warn = after(str(S_KEY_CLASH), other);
         }
-        // The loader's page: what became of the mod this row switches.
+        // The loader's page: the mod this row switches.
         if (page_ == 0 && r.user) {
             const auto& of = *static_cast<const TrmlMod*>(r.user);
-            switch (of.state) {
-                case MOD_FAILED: v.warn = after(str(S_MOD_FAILED), reason(of)); break;
-                case MOD_MISSING: v.warn = str(S_MOD_MISSING); break;
-                case MOD_OFF: v.desc = str(S_MOD_OFF); break;
-                default: v.desc = str(of.kind == KIND_MENU ? S_MOD_MENU : of.kind == KIND_GENERIC ? S_MOD_GENERIC : S_MOD_LOADED);
-            }
-            // What the label does not say: the file's name, or what the file says of itself.
-            const std::wstring more = of.name.empty() ? about(of) : of.file;
-            if (!more.empty()) v.desc = more + L". " + v.desc;
+            v.desc = card(of);
+            if (!of.error.empty()) v.warn = after(str(S_MOD_FAILED), reason(of));
         }
     }
     return v;

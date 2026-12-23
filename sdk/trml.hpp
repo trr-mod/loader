@@ -74,6 +74,7 @@ public:
     explicit operator bool() const { return get() != 0.0; }
     void set(double v) const { detail::host->set(detail::self, id_.c_str(), v); }
     void text(const char* t) const { detail::host->set_text(detail::self, id_.c_str(), t); }
+    void desc(const char* t) const { detail::host->set_desc(detail::self, id_.c_str(), t); }
     std::string shown() const {         // as the menu shows it: "F11", "50%"
         char b[128] = "";
         if (!id_.empty()) detail::host->value_text(detail::self, id_.c_str(), b, sizeof b);

@@ -8,7 +8,6 @@ struct TrmlBootFile {
     const wchar_t* file;       // its name in the mods folder
     HMODULE dll;               // null: not loaded
     int on;                    // switched on in loader.ini
-    int missing;               // in loader.ini, but there is no such file
     DWORD error;               // on, but Windows did not load it
 };
 struct TrmlBoot {

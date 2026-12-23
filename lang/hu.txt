@@ -22,11 +22,12 @@ As in the game = Mint a játékban
 Open with the controller = Megnyitás kontrollerrel
 Both sticks pressed together open and close the menu (Xbox-type controllers). = A két kar egyszerre benyomva megnyitja és bezárja a menüt (Xbox típusú kontrollerek).
 Mods in the mods folder = Modok a mods mappában
-Loaded. = Betöltve.
-Loaded. It does not use this menu, so it has no page here. = Betöltve. Nem használja ezt a menüt, ezért nincs itt oldala.
-This menu. Once it is off, only loader.ini brings it back: menu.dll=1 under [mods]. = Ez a menü. Ha kikapcsolod, csak a loader.ini hozza vissza: menu.dll=1 a [mods] alatt.
-Not loaded. = Nincs betöltve.
-This file is no longer in the mods folder. = Ez a fájl már nincs a mods mappában.
+Loaded = Betöltve
+Not loaded = Nincs betöltve
+Version: = Verzió:
+Author: = Szerző:
+It does not use this menu, so it has no page here. = Nem használja ezt a menüt, ezért nincs itt oldala.
+Once it is off, only loader.ini brings it back: menu.dll=1 under [mods]. = Ha kikapcsolod, csak a loader.ini hozza vissza: menu.dll=1 a [mods] alatt.
 Not running: = Nem fut:
 Start the game again to apply the changes. = A módosításokhoz indítsd újra a játékot.
 Move = Áthelyezés
@@ -34,6 +35,7 @@ Loaded: %d = Betöltve: %d
 With errors: %d = Hibás: %d
 Mods = Modok
 it is for another game = másik játékhoz való
+it is not a 64-bit DLL = nem 64 bites DLL
 it needs a newer version of the loader = a loader újabb verziója kell hozzá
 it belongs to another version of the loader = a loader másik verziójához tartozik
 its description is broken = a leírása sérült

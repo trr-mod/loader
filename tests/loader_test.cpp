@@ -164,7 +164,8 @@ int main(int argc, char** argv) {
         want = {{L"menu.dll", false}, {L"demo.dll", true}, {L"test.dll", true}};
         CHECK(trml::list_write(ini, want));
     } else if (mode == "alone") {
-        want = {};
+        want = {{L"menu.dll", true}, {L"demo.dll", false}};   // (the whole folder is empty: the list is kept)
+        CHECK(trml::list_write(ini, want));
     } else if (mode == "nothing") {
         CHECK(trml::list_write(ini, {{L"menu.dll", false}}));
         want = {{L"menu.dll", false}, {L"demo.dll", false}};
@@ -174,16 +175,20 @@ int main(int argc, char** argv) {
         want = {{L"menu.dll", true}, {L"demo.dll", true}, {L"alfa.dll", true}};
         CHECK(trml::list_write(ini, want));
     } else {
-        want = {{L"menu.dll", true}, {L"demo.dll", true}};
-        for (const char* b : {"init", "tick", "key", "api", "dup"}) {
+        want = {{L"menu.dll", true}, {L"gone.dll", true}, {L"demo.dll", true}, {L"gone-off.dll", false}};
+        for (const char* b : {"init", "tick", "key", "api", "dup", "game"}) {
             const std::wstring n = L"bad_" + wide(b) + L".dll";
             copy(tests + n, L"mods\\" + n);
             want.push_back({n, true});
         }
         std::ofstream("mods/text.dll") << "not a program";
         want.push_back({L"text.dll", true});
-        want.push_back({L"gone.dll", true});
+        copy(L"mods\\bad_api.dll", L"mods\\newer.dll");   // the same, but off
+        copy(L"mods\\bad_game.dll", L"mods\\other.dll");
+        copy(L"mods\\text.dll", L"mods\\words.dll");
+        for (const wchar_t* f : {L"newer.dll", L"other.dll", L"words.dll"}) want.push_back({f, false});
         CHECK(trml::list_write(ini, want));
+        std::erase_if(want, [](const ListEntry& e) { return e.file.starts_with(L"gone"); });
     }
 
     HMODULE dll = LoadLibraryW(full(tomb).c_str());
@@ -249,7 +254,12 @@ int main(int argc, char** argv) {
         CHECK(logged("mod 'bad_init': crashed at its start (code C0000005)"));
         CHECK(logged("row 'Not An Id' refused") && logged("row 'fine' refused") && logged("mod 'bad_key' 1 (bad_key.dll): running, 1 rows"));
         CHECK(logged("newer version of the loader") && logged("same id is already there (demo.dll)"));
-        CHECK(logged("text.dll: Windows cannot load it") && logged("gone.dll: in loader.ini but not in the mods folder"));
+        CHECK(logged("text.dll: Windows cannot load it"));
+        CHECK(logged("] gone.dll: no longer in the mods folder") && logged("gone-off.dll: no longer in the mods folder"));
+        CHECK(logged("mod 'bad_game.dll': it is for another game") && !is_loaded(L"other.dll") && !is_loaded(L"newer.dll"));
+        CHECK(logged("newer.dll: it cannot be switched on: it needs a newer version of the loader"));
+        CHECK(logged("other.dll: it cannot be switched on: it is for another game"));
+        CHECK(logged("words.dll: it cannot be switched on: it is not a 64-bit DLL"));
         // The tick that crashes: called once, switched off, and the game's own code still runs every time.
         static int lara = 0;
         replace(orig + game->lara_control, reinterpret_cast<void*>(+[] { ++lara; }));

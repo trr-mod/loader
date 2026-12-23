@@ -182,6 +182,15 @@ bool set_text(TrmlMod& m, const char* id, const char* text) {
     return true;
 }
 
+bool set_desc(TrmlMod& m, const char* id, const char* desc) {
+    std::wstring w = wide(desc);
+    Hold h(model_lock());
+    const int i = find_row(m, id);
+    if (i < 0) return false;
+    m.rows[i].desc = std::move(w);
+    return true;
+}
+
 bool set_enabled(TrmlMod& m, const char* id, bool on) {
     Hold h(model_lock());
     const int i = find_row(m, id);

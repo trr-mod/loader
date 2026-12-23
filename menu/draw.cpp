@@ -202,6 +202,11 @@ float wrap(const Ctx& c, const wchar_t* s, const Font& f, const Color& col, floa
             space = true;
             continue;
         }
+        if (*p == L'\n') {
+            end_word();
+            flush();
+            continue;
+        }
         word += *p;
         const wchar_t next = p[1];
         if ((wide_letter(*p) || wide_letter(next)) && !wcschr(L"（「『", *p) && !wcschr(L"。、，．：；！？）」』ーっゃゅょッャュョ…", next)) end_word();

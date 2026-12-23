@@ -22,11 +22,12 @@ As in the game = Як у грі
 Open with the controller = Відкривати контролером
 Both sticks pressed together open and close the menu (Xbox-type controllers). = Одночасне натискання обох стиків відкриває та закриває меню (контролери типу Xbox).
 Mods in the mods folder = Моди в папці mods
-Loaded. = Завантажено.
-Loaded. It does not use this menu, so it has no page here. = Завантажено. Він не використовує це меню, тому сторінки тут немає.
-This menu. Once it is off, only loader.ini brings it back: menu.dll=1 under [mods]. = Це меню. Якщо його вимкнути, повернути можна лише через loader.ini: menu.dll=1 у розділі [mods].
-Not loaded. = Не завантажено.
-This file is no longer in the mods folder. = Цього файлу вже немає в папці mods.
+Loaded = Завантажено
+Not loaded = Не завантажено
+Version: = Версія:
+Author: = Автор:
+It does not use this menu, so it has no page here. = Він не використовує це меню, тому сторінки тут немає.
+Once it is off, only loader.ini brings it back: menu.dll=1 under [mods]. = Якщо його вимкнути, повернути можна лише через loader.ini: menu.dll=1 у розділі [mods].
 Not running: = Не працює:
 Start the game again to apply the changes. = Перезапустіть гру, щоб застосувати зміни.
 Move = Зсунути
@@ -34,6 +35,7 @@ Loaded: %d = Завантажено: %d
 With errors: %d = З помилками: %d
 Mods = Моди
 it is for another game = він для іншої гри
+it is not a 64-bit DLL = це не 64-розрядна DLL
 it needs a newer version of the loader = йому потрібна новіша версія завантажувача
 it belongs to another version of the loader = він належить до іншої версії завантажувача
 its description is broken = його опис пошкоджено

@@ -1,4 +1,4 @@
-// What the menu shows of this mod while it is off: then the file is not run, only its properties are read.
+// What the menu shows of this mod in its list: the file is not run for it, only its properties are read.
 #include <winver.h>
 1 VERSIONINFO
 FILEVERSION 1,0,0,0

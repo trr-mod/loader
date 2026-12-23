@@ -7,7 +7,7 @@ namespace trml {
 enum Str {
     S_HUB_SUB, S_SELECT, S_OPEN, S_CLOSE, S_BACK, S_CHANGE, S_DEFAULTS, S_ON, S_OFF, S_NONE_KEY, S_PRESS_KEY, S_KEY_HELP,
     S_KEY_CLASH, S_SETTINGS, S_SETTINGS_DESC, S_MENU_KEY, S_MENU_KEY_DESC, S_LANGUAGE, S_LANGUAGE_DESC, S_LANG_AUTO,
-    S_PAD, S_PAD_DESC, S_INSTALLED, S_MOD_LOADED, S_MOD_GENERIC, S_MOD_MENU, S_MOD_OFF, S_MOD_MISSING, S_MOD_FAILED,
+    S_PAD, S_PAD_DESC, S_INSTALLED, S_MOD_LOADED, S_MOD_OFF, S_MOD_VERSION, S_MOD_AUTHOR, S_MOD_GENERIC, S_MOD_MENU, S_MOD_FAILED,
     S_RESTART, S_MOVE, S_N_LOADED, S_N_FAILED, S_MODS, S_CRASHED, S_COUNT
 };
 
@@ -35,11 +35,12 @@ inline const wchar_t* const kEnglish[S_COUNT] = {
     L"Open with the controller",
     L"Both sticks pressed together open and close the menu (Xbox-type controllers).",
     L"Mods in the mods folder",
-    L"Loaded.",
-    L"Loaded. It does not use this menu, so it has no page here.",
-    L"This menu. Once it is off, only loader.ini brings it back: menu.dll=1 under [mods].",
-    L"Not loaded.",
-    L"This file is no longer in the mods folder.",
+    L"Loaded",
+    L"Not loaded",
+    L"Version:",
+    L"Author:",
+    L"It does not use this menu, so it has no page here.",
+    L"Once it is off, only loader.ini brings it back: menu.dll=1 under [mods].",
     L"Not running:",
     L"Start the game again to apply the changes.",
     L"Move",

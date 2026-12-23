@@ -27,7 +27,8 @@ static bool same_everywhere(const std::wstring& s) {
 static std::set<std::wstring> g_missing;
 static void want(const TrmlMod& m, const std::wstring& en, const char* code) {
     if (same_everywhere(en)) return;
-    if (m.file == L"demo.dll" && strcmp(code, "it")) return;   // (an example: English and Italian)
+    if (m.file == L"altra.dll") return;
+    if ((m.file == L"demo.dll" || m.file == L"spenta.dll") && strcmp(code, "it")) return;   // (an example: English and Italian)
     const bool there = m.words[lang()].count(en) || mods()[0].words[lang()].count(en);
     if (!there) g_missing.insert(wide(code) + L", " + (m.file.empty() ? L"loader" : m.file) + L": " + en);
 }
@@ -57,9 +58,12 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(CopyFileW(argv[i], to.c_str(), TRUE));
         // (the menu's own DLL, which only has a line in the list, stays off)
         const bool on = names[i - 3] != L"menu.dll";
-        files.push_back({names[i - 3].c_str(), on ? LoadLibraryW(to.c_str()) : nullptr, on, 0, 0});
+        files.push_back({names[i - 3].c_str(), on ? LoadLibraryW(to.c_str()) : nullptr, on, 0});
         CHECK(!on || files.back().dll);
     }
+    // Two that are off: they are only read. One could run here, one could not.
+    CHECK(CopyFileW(L"mods\\demo.dll", L"mods\\spenta.dll", TRUE) && CopyFileW(L"..\\..\\tests\\bad_game.dll", L"mods\\altra.dll", TRUE));
+    for (const wchar_t* f : {L"spenta.dll", L"altra.dll"}) files.push_back({f, nullptr, 0, 0});
     TrmlBoot boot = {};
     boot.size = sizeof boot;
     boot.version = TRML_VERSION;
@@ -69,6 +73,11 @@ int wmain(int argc, wchar_t** argv) {
     boot.count = static_cast<int>(files.size());
     CHECK(!start_mods(boot));                           // (no menu started)
     for (size_t i = 1; i < mods().size(); ++i) CHECK(mods()[i].state == (mods()[i].wanted ? MOD_LOADED : MOD_OFF));
+
+    const TrmlMod &can = mods()[mods().size() - 2], &cannot = mods().back();
+    CHECK(can.name == L"Demo" && can.version == L"1.0" && can.author == L"TR Mod Loader" && !can.about.empty() && !can.unfit && can.error.empty());
+    CHECK(cannot.name == L"For another game" && cannot.version == L"3.1" && cannot.author == L"Someone" && cannot.unfit);
+    CHECK(mods()[0].rows.back().user == &cannot && !mods()[0].rows.back().enabled && mods()[0].rows[mods()[0].rows.size() - 2].enabled);
 
     std::vector<std::wstring> cuts;
     note_cuts(&cuts);

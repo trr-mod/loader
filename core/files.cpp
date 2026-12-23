@@ -56,8 +56,9 @@ void files_add_rows() {
         r.kind = TRML_TOGGLE;
         r.session = r.keep = true;     // (kept in [mods], not in [settings])
         r.id = "file_" + std::to_string(i);
-        r.label = m.name.empty() ? m.file : m.name;    // (the menu adds the version)
-        r.value = r.def = m.wanted;
+        r.label = m.name.empty() ? m.file : m.name;
+        r.value = r.def = m.wanted;    // (of one that is unfit too: an update of it, or of the loader, finds it as it was)
+        r.enabled = !m.unfit;
         r.user = &m;
         rows.push_back(std::move(r));
     }
@@ -67,7 +68,7 @@ void files_add_rows() {
 bool switch_file(int row, bool on) {
     {
         Hold h(model_lock());
-        if (!is_file(row)) return false;
+        if (!is_file(row) || !mods()[0].rows[row].enabled) return false;
         mods()[0].rows[row].value = on;
     }
     return write();

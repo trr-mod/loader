@@ -22,11 +22,12 @@ As in the game = Oyundaki gibi
 Open with the controller = Oyun koluyla aç
 Both sticks pressed together open and close the menu (Xbox-type controllers). = İki çubuğa birlikte basmak menüyü açar ve kapatır (Xbox tipi oyun kolları).
 Mods in the mods folder = mods klasöründeki modlar
-Loaded. = Yüklendi.
-Loaded. It does not use this menu, so it has no page here. = Yüklendi. Bu menüyü kullanmadığı için burada sayfası yok.
-This menu. Once it is off, only loader.ini brings it back: menu.dll=1 under [mods]. = Bu menü. Kapatılırsa yalnızca loader.ini ile geri gelir: [mods] altında menu.dll=1.
-Not loaded. = Yüklenmedi.
-This file is no longer in the mods folder. = Bu dosya artık mods klasöründe değil.
+Loaded = Yüklendi
+Not loaded = Yüklenmedi
+Version: = Sürüm:
+Author: = Yapımcı:
+It does not use this menu, so it has no page here. = Bu menüyü kullanmadığı için burada sayfası yok.
+Once it is off, only loader.ini brings it back: menu.dll=1 under [mods]. = Kapatılırsa yalnızca loader.ini ile geri gelir: [mods] altında menu.dll=1.
 Not running: = Çalışmıyor:
 Start the game again to apply the changes. = Değişikliklerin uygulanması için oyunu yeniden başlat.
 Move = Taşı
@@ -34,6 +35,7 @@ Loaded: %d = Yüklenen: %d
 With errors: %d = Hatalı: %d
 Mods = Modlar
 it is for another game = başka bir oyun için
+it is not a 64-bit DLL = 64 bit bir DLL değil
 it needs a newer version of the loader = loader'ın daha yeni bir sürümü gerekiyor
 it belongs to another version of the loader = loader'ın başka bir sürümüne ait
 its description is broken = açıklaması bozuk

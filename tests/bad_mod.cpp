@@ -11,6 +11,8 @@ extern "C" __declspec(dllexport) int trml_mod_init(const TrmlHost*, TrmlMod*) { 
 
 #if defined(BAD_dup)
 TRML_MOD("demo", "Another demo", "1", "", TRML_GAME_TR1)
+#elif defined(BAD_game)
+TRML_MOD("bad_game", "For another game", "3.1", "Someone", TRML_GAME_TR2)
 #elif defined(BAD_init)
 TRML_MOD("bad_init", "Crashes at its start", "1", "", TRML_GAME_TR1)
 #elif defined(BAD_tick)

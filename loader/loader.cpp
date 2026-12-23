@@ -43,7 +43,8 @@ struct File {
     DWORD error = 0;
 };
 
-// loader.ini's list, with the files it does not have yet added at its end: off, but for the menu.
+// loader.ini's list, without the files that are gone, and with those it does not have yet added at its end: off, but for the
+// menu. (With no DLL at all in the folder it stays as it is: that is a folder moved away, not mods deleted one by one.)
 std::vector<File> files(const std::wstring& ini) {
     using namespace trml;
     std::vector<File> v;
@@ -62,7 +63,13 @@ std::vector<File> files(const std::wstring& ini) {
         } while (FindNextFileW(find, &fd));
         FindClose(find);
     }
-    if (fresh.empty()) return v;
+    const auto gone = std::stable_partition(v.begin(), v.end(), [](const File& f) { return !f.missing; });
+    const bool any = gone != v.begin() || !fresh.empty(), fewer = any && gone != v.end();
+    if (fewer) {
+        for (auto it = gone; it != v.end(); ++it) log("%s: no longer in the mods folder, taken out of loader.ini", utf8(it->entry.file).c_str());
+        v.erase(gone, v.end());
+    }
+    if (fresh.empty() && !fewer) return v;
     std::sort(fresh.begin(), fresh.end(), [](const auto& a, const auto& b) { return _wcsicmp(a.c_str(), b.c_str()) < 0; });
     for (const std::wstring& name : fresh) {
         const bool on = _wcsicmp(name.c_str(), L"menu.dll") == 0;
@@ -106,16 +113,14 @@ void start(const void* shared) {
     std::vector<TrmlBootFile> boot;
     for (File& f : all) {
         const std::string name = utf8(f.entry.file);
-        if (f.missing) {
-            log("%s: in loader.ini but not in the mods folder", name.c_str());
-        } else if (f.entry.on) {
+        if (f.entry.on) {
             log("%s: loading", name.c_str());            // (before: if the game ends here, this line names the culprit)
             f.dll = load(g_dir + L"\\mods\\" + f.entry.file, &f.error);
             if (!f.dll) log("%s: Windows cannot load it (error %lu)", name.c_str(), f.error);
         } else {
             log("%s: off", name.c_str());
         }
-        boot.push_back({f.entry.file.c_str(), f.dll, f.entry.on, f.missing, f.error});
+        boot.push_back({f.entry.file.c_str(), f.dll, f.entry.on, f.error});
     }
     if (!core) return;
     const auto start = reinterpret_cast<TrmlCoreStartFn>(reinterpret_cast<void*>(GetProcAddress(core, "trml_core_start")));

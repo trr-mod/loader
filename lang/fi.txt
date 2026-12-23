@@ -22,11 +22,12 @@ As in the game = Kuten pelissä
 Open with the controller = Avaa ohjaimella
 Both sticks pressed together open and close the menu (Xbox-type controllers). = Molempien sauvojen painaminen yhtä aikaa avaa ja sulkee valikon (Xbox-tyyppiset ohjaimet).
 Mods in the mods folder = Modit mods-kansiossa
-Loaded. = Ladattu.
-Loaded. It does not use this menu, so it has no page here. = Ladattu. Se ei käytä tätä valikkoa, joten sillä ei ole täällä sivua.
-This menu. Once it is off, only loader.ini brings it back: menu.dll=1 under [mods]. = Tämä valikko. Kun se on pois päältä, vain loader.ini palauttaa sen: menu.dll=1 kohdassa [mods].
-Not loaded. = Ei ladattu.
-This file is no longer in the mods folder. = Tätä tiedostoa ei enää ole mods-kansiossa.
+Loaded = Ladattu
+Not loaded = Ei ladattu
+Version: = Versio:
+Author: = Tekijä:
+It does not use this menu, so it has no page here. = Se ei käytä tätä valikkoa, joten sillä ei ole täällä sivua.
+Once it is off, only loader.ini brings it back: menu.dll=1 under [mods]. = Kun se on pois päältä, vain loader.ini palauttaa sen: menu.dll=1 kohdassa [mods].
 Not running: = Ei käynnissä:
 Start the game again to apply the changes. = Käynnistä peli uudelleen, jotta muutokset tulevat voimaan.
 Move = Siirrä
@@ -34,6 +35,7 @@ Loaded: %d = Ladattu: %d
 With errors: %d = Virheellisiä: %d
 Mods = Modit
 it is for another game = se on toiselle pelille
+it is not a 64-bit DLL = se ei ole 64-bittinen DLL
 it needs a newer version of the loader = se tarvitsee uudemman version loaderista
 it belongs to another version of the loader = se kuuluu loaderin toiseen versioon
 its description is broken = sen kuvaus on viallinen

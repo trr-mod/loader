@@ -4,12 +4,12 @@ CXX   := x86_64-w64-mingw32-clang++
 FLAGS := -std=c++20 -O2 -Wall -Wextra -fms-extensions -DUNICODE -D_UNICODE -MMD -MP
 LINK  := -static -s -Wl,--gc-sections,--no-insert-timestamp
 MODS  := $(notdir $(wildcard mods/*))
-BAD   := init tick key api dup
+BAD   := init tick key api dup game
 
 obj   = $(patsubst %,build/obj/%.o,$(1))
 UTIL := $(call obj,common/util common/modlist)
 MODEL := $(UTIL) $(call obj,core/model core/files core/lang core/lang.rc)
-CORE := $(MODEL) $(call obj,common/sha256 core/keys core/hooks core/input core/views core/game)
+CORE := $(MODEL) $(call obj,common/sha256 core/keys core/hooks core/input core/views core/game core/peek)
 MENU := $(call obj,menu/menu menu/draw menu/window)
 LIBS := -lversion -lgdiplus -lgdi32 -luser32
 # dist\ is laid out like the game: a folder for each of the three, with a launcher of its own (build.ps1 copies the rest).

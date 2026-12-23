@@ -22,11 +22,12 @@ As in the game = Som i spelet
 Open with the controller = Öppna med handkontrollen
 Both sticks pressed together open and close the menu (Xbox-type controllers). = Båda spakarna intryckta samtidigt öppnar och stänger menyn (handkontroller av Xbox-typ).
 Mods in the mods folder = Moddar i mappen mods
-Loaded. = Laddad.
-Loaded. It does not use this menu, so it has no page here. = Laddad. Den använder inte den här menyn och har därför ingen sida här.
-This menu. Once it is off, only loader.ini brings it back: menu.dll=1 under [mods]. = Den här menyn. När den är av kan bara loader.ini få tillbaka den: menu.dll=1 under [mods].
-Not loaded. = Inte laddad.
-This file is no longer in the mods folder. = Filen finns inte längre i mappen mods.
+Loaded = Laddad
+Not loaded = Inte laddad
+Version: = Version:
+Author: = Upphovsman:
+It does not use this menu, so it has no page here. = Den använder inte den här menyn och har därför ingen sida här.
+Once it is off, only loader.ini brings it back: menu.dll=1 under [mods]. = När den är av kan bara loader.ini få tillbaka den: menu.dll=1 under [mods].
 Not running: = Körs inte:
 Start the game again to apply the changes. = Starta om spelet för att ändringarna ska gälla.
 Move = Flytta
@@ -34,6 +35,7 @@ Loaded: %d = Laddade: %d
 With errors: %d = Med fel: %d
 Mods = Moddar
 it is for another game = den är för ett annat spel
+it is not a 64-bit DLL = det är inte en 64-bitars DLL
 it needs a newer version of the loader = den behöver en nyare version av loadern
 it belongs to another version of the loader = den hör till en annan version av loadern
 its description is broken = dess beskrivning är skadad

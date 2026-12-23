@@ -33,7 +33,7 @@
 extern "C" {
 #endif
 
-#define TRML_API 4u   // 2: views, value_text; 3: hook; 4: text, all languages
+#define TRML_API 5u   // 2: views, value_text; 3: hook; 4: text, all languages; 5: set_desc
 
 typedef struct TrmlMod TrmlMod;   // the mod itself, as the loader knows it
 
@@ -152,6 +152,10 @@ typedef struct TrmlHost {
     // since TRML_API 4
     // An English text of the mod in the language now, for what a view draws; any thread. It is valid as long as `english` is.
     const char* (*text)(TrmlMod*, const char* english);
+    // since TRML_API 5
+    // Another text for the row's desc, also while the menu shows it. It is translated like the first one; what is put together
+    // from pieces the mod asks for with text() and gives again when the language changes. "\n" begins a new line.
+    int (*set_desc)(TrmlMod*, const char* id, const char* desc);
 } TrmlHost;
 
 // The colours of the menu in each game, taken from its own title screen and lettering; for what a mod draws itself. 0xRRGGBB.
