@@ -1,0 +1,6 @@
+; What the mod's English texts are in Italian (UTF-8, one a line; lines with ; are comments). A text that is not here stays in
+; English. For another language: a file like this one, and its line at the end of src\@NAME@.rc.
+What the mod does, in a few words = Cosa fa la mod, in poche parole
+Active = Attiva
+Counts the time played. = Conta il tempo di gioco.
+Time played = Tempo di gioco

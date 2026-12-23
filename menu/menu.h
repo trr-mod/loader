@@ -1,0 +1,80 @@
+// The menu: which screen is open, what is selected, what a key or a click does, and what is to be drawn. No windows and
+// no game access (tests/menu_test.cpp); window.cpp feeds it and shows it, draw.cpp paints a View.
+#pragma once
+#include <string>
+#include <vector>
+
+#include "../core/model.h"
+
+namespace trml {
+
+enum Screen { SCREEN_NONE, SCREEN_HUB, SCREEN_PAGE };
+enum Nav { NAV_UP, NAV_DOWN, NAV_LEFT, NAV_RIGHT, NAV_ENTER, NAV_BACK, NAV_DEFAULTS, NAV_MENU, NAV_RAISE, NAV_LOWER };
+
+struct HubItem {
+    std::wstring name, desc, status;
+    int accent = TRML_GOLD;
+    bool gap = false;          // a line before it
+    bool operator==(const HubItem&) const = default;
+};
+struct RowView {
+    int kind = TRML_INFO;
+    std::wstring label, value;
+    bool on = false, enabled = true, waiting = false;   // waiting: for the key to be pressed
+    float frac = 0;            // a slider's bar
+    bool movable = false;      // a mod file: it can be moved up and down the list
+    bool operator==(const RowView&) const = default;
+};
+struct View {
+    Screen screen = SCREEN_NONE;
+    int lang = 0;              // the language of its texts (core/lang.h)
+    bool in_level = false;
+    uint32_t game = TRML_GAME_TR1;   // whose colours it has
+    int accent = TRML_GOLD;
+    std::wstring eyebrow, title, sub;
+    std::vector<HubItem> hub;
+    std::vector<RowView> rows;
+    int sel = 0;
+    int anchor = 0;            // the row a long list scrolls to show
+    std::wstring desc, warn;   // of the selected row; warn: in red after it
+    bool waiting = false;
+    bool operator==(const View&) const = default;
+};
+
+enum HitWhat { HIT_NONE, HIT_PANEL, HIT_ITEM, HIT_NAV };
+enum HitPart { PART_ROW, PART_LESS, PART_MORE, PART_BAR, PART_RAISE, PART_LOWER };
+struct Hit {
+    int what = HIT_NONE, index = -1, part = PART_ROW;
+    float x0 = 0, x1 = 0;      // PART_BAR: the bar's ends
+};
+
+class Menu {
+public:
+    Screen screen() const { return screen_; }
+    bool waiting() const { return waiting_; }      // the next key pressed goes to key()
+    void nav(Nav n);
+    void key(int vk);                              // while waiting(): the key pressed
+    void close();
+    void hover(const Hit& h);
+    void click(const Hit& h);
+    void drag(int row, float frac);
+    void wheel(int notches);                       // + = away from the player
+    View view(bool in_level);
+
+private:
+    TrmlMod& mod() { return mods()[page_]; }
+    void open_hub();
+    void open_page(int mod);
+    void step(int dir);                            // -1 / +1, 0 = Enter
+    void move(int dir);
+    bool selectable(int row);
+    bool file(int row) { return page_ == 0 && mod().rows[row].user; }   // the row stands for a file of the mods folder
+    void set(int row, double v);
+    std::vector<int> hub_mods() const;             // indexes into mods(), in the hub's order
+
+    Screen screen_ = SCREEN_NONE;
+    int hub_sel_ = 0, page_ = 0, sel_ = 0, anchor_ = 0;
+    bool waiting_ = false;
+};
+
+}  // namespace trml

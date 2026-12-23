@@ -1,0 +1,304 @@
+#include "model.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+
+#include "lang.h"
+#include "strings.h"
+
+namespace trml {
+
+namespace {
+
+struct Event {
+    TrmlMod* mod;
+    int row;
+    bool press;
+    double value;
+};
+std::vector<Event> g_events;   // behind the model lock
+
+std::string number(double v) {
+    char b[40];
+    snprintf(b, sizeof b, "%.10g", v);
+    return b;
+}
+
+std::string stored(const Row& r) {
+    if (r.kind != TRML_KEY) return number(r.value);
+    const std::string k = key_id(static_cast<int>(r.value));
+    return k.empty() ? "none" : k;
+}
+
+bool has_value(int kind) { return kind == TRML_TOGGLE || kind == TRML_CHOICE || kind == TRML_SLIDER || kind == TRML_KEY; }
+
+void read_saved(const TrmlMod& m, Row& r) {
+    if (r.session || !has_value(r.kind) || m.ini.empty()) return;
+    const std::string s = ini_get(m.ini, "settings", r.id.c_str());
+    if (s.empty()) return;
+    double v = 0;
+    bool ok;
+    if (r.kind == TRML_KEY) {
+        const int vk = key_parse(s);
+        ok = vk >= 0;
+        v = vk;
+    } else {
+        char* end = nullptr;
+        v = strtod(s.c_str(), &end);
+        ok = end != s.c_str() && *end == 0 && std::isfinite(v);
+    }
+    if (ok) r.value = r.saved = normalise(r, v);
+    else log("%s: setting %s = '%s' is not understood; the default is used", m.id.c_str(), r.id.c_str(), s.c_str());
+}
+
+struct Call {
+    TrmlMod* mod;
+    TrmlChangeFn change;
+    TrmlPressFn press;
+    TrmlTickFn tick;
+    void* user;
+    const char* id;
+    double value;
+    int phase;
+};
+void run_call(void* p) {
+    const Call& c = *static_cast<Call*>(p);
+    if (c.change) c.change(c.user, c.id, c.value);
+    if (c.press) c.press(c.user, c.id);
+    if (c.tick) c.tick(c.user, c.phase);
+}
+void safely(Call& c, const char* what) {
+    unsigned long code = 0;
+    if (guarded(run_call, &c, &code)) return;
+    char b[160];
+    snprintf(b, sizeof b, "crashed in %s%s%s (code %08lX)", what, c.id ? " " : "", c.id ? c.id : "", code);
+    fail(*c.mod, b);
+}
+
+}  // namespace
+
+Lock& model_lock() {
+    static Lock l;
+    return l;
+}
+std::deque<TrmlMod>& mods() {
+    static std::deque<TrmlMod> m;
+    return m;
+}
+
+bool valid_id(const char* s) {
+    if (!s || !*s || strlen(s) > 40) return false;
+    for (; *s; ++s)
+        if (!((*s >= 'a' && *s <= 'z') || (*s >= '0' && *s <= '9') || *s == '_')) return false;
+    return true;
+}
+
+double normalise(const Row& r, double v) {
+    if (!std::isfinite(v)) return r.def;
+    switch (r.kind) {
+        case TRML_TOGGLE: return v != 0 ? 1 : 0;
+        case TRML_CHOICE: return std::clamp(std::round(v), 0.0, static_cast<double>(r.options.size()) - 1);
+        case TRML_KEY: return std::clamp(std::round(v), 0.0, 255.0);
+        case TRML_SLIDER: {
+            v = std::clamp(v, r.lo, r.hi);
+            const double n = r.lo + std::round((v - r.lo) / r.step) * r.step;
+            return std::clamp(std::round(n * 1e9) / 1e9, r.lo, r.hi);   // (0.1 + 0.2 stays 0.3)
+        }
+        default: return 0;
+    }
+}
+
+int find_row(const TrmlMod& m, const char* id) {
+    if (id)
+        for (size_t i = 0; i < m.rows.size(); ++i)
+            if (m.rows[i].kind != TRML_HEADING && m.rows[i].id == id) return static_cast<int>(i);
+    return -1;
+}
+
+bool add_row(TrmlMod& m, const TrmlRow& in, std::string* why) {
+    auto refuse = [&](const char* w) {
+        *why = w;
+        return false;
+    };
+    if (in.size < sizeof(TrmlRow)) return refuse("its size field is not set");
+    if (in.kind < TRML_TOGGLE || in.kind > TRML_HEADING) return refuse("this loader does not know its kind");
+    if (!in.label || !*in.label) return refuse("it has no label");
+    Row r;
+    r.kind = in.kind;
+    r.label = wide(in.label);
+    if (r.kind != TRML_HEADING) {
+        if (!valid_id(in.id)) return refuse("its id may only have a-z, 0-9 and _");
+        if (find_row(m, in.id) >= 0) return refuse("the mod already has a row with this id");
+        r.id = in.id;
+    }
+    r.session = (in.flags & TRML_SESSION) != 0;
+    r.desc = wide(in.desc);
+    r.unit = wide(in.unit);
+    r.on_change = in.on_change;
+    r.on_press = in.on_press;
+    r.user = in.user;
+    if (r.kind == TRML_CHOICE) {
+        if (!in.options || in.option_count < 1) return refuse("a choice needs options");
+        for (int i = 0; i < in.option_count; ++i) r.options.push_back(wide(in.options[i]));
+    }
+    if (r.kind == TRML_SLIDER) {
+        if (!std::isfinite(in.lo) || !std::isfinite(in.hi) || !(in.lo < in.hi)) return refuse("a slider needs lo < hi");
+        r.lo = in.lo;
+        r.hi = in.hi;
+        r.step = in.step > 0 && in.step <= in.hi - in.lo ? in.step : (in.hi - in.lo) / 100;
+        r.decimals = std::clamp(static_cast<int>(in.decimals), 0, 6);
+    }
+    r.def = std::isfinite(in.value) ? in.value : 0;
+    r.def = r.value = r.saved = normalise(r, r.def);
+    read_saved(m, r);
+    Hold h(model_lock());
+    m.rows.push_back(std::move(r));
+    return true;
+}
+
+double value_of(TrmlMod& m, const char* id) {
+    Hold h(model_lock());
+    const int i = find_row(m, id);
+    return i < 0 ? 0.0 : m.rows[i].value;
+}
+
+bool set_value(TrmlMod& m, const char* id, double v) {
+    Hold h(model_lock());
+    const int i = find_row(m, id);
+    if (i < 0 || !has_value(m.rows[i].kind)) return false;
+    m.rows[i].value = normalise(m.rows[i], v);
+    return true;
+}
+
+bool set_text(TrmlMod& m, const char* id, const char* text) {
+    const std::wstring w = wide(text);
+    Hold h(model_lock());
+    const int i = find_row(m, id);
+    if (i < 0 || m.rows[i].kind != TRML_INFO) return false;
+    m.rows[i].unit = w;
+    return true;
+}
+
+bool set_enabled(TrmlMod& m, const char* id, bool on) {
+    Hold h(model_lock());
+    const int i = find_row(m, id);
+    if (i < 0) return false;
+    m.rows[i].enabled = on;
+    return true;
+}
+
+void change(TrmlMod& m, int row, double v) {
+    Hold h(model_lock());
+    if (row < 0 || row >= static_cast<int>(m.rows.size())) return;
+    Row& r = m.rows[row];
+    if (!has_value(r.kind) || !r.enabled) return;
+    v = normalise(r, v);
+    if (v == r.value) return;
+    r.value = v;
+    if (!r.on_change) return;
+    // A slider being dragged: only its last value counts. (Not past a button press, which may depend on it.)
+    if (!g_events.empty() && g_events.back().mod == &m && g_events.back().row == row && !g_events.back().press)
+        g_events.back().value = v;
+    else g_events.push_back({&m, row, false, v});
+}
+
+void press(TrmlMod& m, int row) {
+    Hold h(model_lock());
+    if (row < 0 || row >= static_cast<int>(m.rows.size())) return;
+    const Row& r = m.rows[row];
+    if (r.on_press && r.enabled && g_events.size() < 256) g_events.push_back({&m, row, true, 0});
+}
+
+void flush_events() {
+    static bool busy = false;   // game thread only: a callback may bring the game to poll its input again
+    if (busy) return;
+    std::vector<Event> now;
+    {
+        Hold h(model_lock());
+        if (g_events.empty()) return;
+        now.swap(g_events);
+    }
+    busy = true;
+    for (const Event& e : now) {
+        if (e.mod->state != MOD_LOADED) continue;
+        const Row& r = e.mod->rows[e.row];   // (callbacks and ids never change after init)
+        Call c = {e.mod, e.press ? nullptr : r.on_change, e.press ? r.on_press : nullptr, nullptr, r.user, r.id.c_str(), e.value, 0};
+        safely(c, "the callback of");
+    }
+    busy = false;
+}
+
+void run_ticks(int phase) {
+    for (TrmlMod& m : mods()) {
+        if (m.state != MOD_LOADED || !m.tick) continue;
+        Call c = {&m, nullptr, nullptr, m.tick, m.tick_user, nullptr, 0, phase};
+        safely(c, "its tick");
+    }
+}
+
+void fail(TrmlMod& m, const std::string& why) {
+    {
+        Hold h(model_lock());
+        m.state = MOD_FAILED;
+        m.error = wide(why.c_str());
+    }
+    log("mod '%s': %s; switched off for this session", m.id.empty() ? utf8(m.file).c_str() : m.id.c_str(), why.c_str());
+}
+
+void save_all() {
+    struct Item { std::wstring ini; std::string id, value; };
+    std::vector<Item> todo;
+    {
+        Hold h(model_lock());
+        for (TrmlMod& m : mods())
+            for (Row& r : m.rows) {
+                if (r.session || !has_value(r.kind) || r.value == r.saved || m.ini.empty()) continue;
+                todo.push_back({m.ini, r.id, stored(r)});
+                r.saved = r.value;
+            }
+    }
+    for (const Item& t : todo)
+        if (!ini_set(t.ini, "settings", t.id.c_str(), t.value))
+            log("settings: %s could not be written (%lu)", utf8(t.ini).c_str(), GetLastError());
+}
+
+void write_missing(TrmlMod& m) {
+    {
+        Hold h(model_lock());
+        for (Row& r : m.rows)
+            if (!r.session && has_value(r.kind) && ini_get(m.ini, "settings", r.id.c_str()).empty())
+                r.saved = std::nan("");   // (unlike any value: save_all writes it)
+    }
+    save_all();
+}
+
+std::wstring value_text(const TrmlMod& m, const Row& r) {
+    switch (r.kind) {
+        case TRML_TOGGLE: return str(r.value != 0 ? S_ON : S_OFF);
+        case TRML_CHOICE: return say(m, r.options[static_cast<size_t>(r.value)]);
+        case TRML_KEY: return r.value > 0 ? key_name(static_cast<int>(r.value)) : str(S_NONE_KEY);
+        case TRML_SLIDER: {
+            wchar_t b[64];
+            swprintf(b, 64, L"%.*f", r.decimals, r.value);
+            return std::wstring(b) + say(m, r.unit);
+        }
+        default: return say(m, r.unit);
+    }
+}
+
+std::wstring key_user(const TrmlMod& m, int row) {
+    const double vk = m.rows[row].value;
+    if (m.rows[row].kind != TRML_KEY || vk <= 0) return {};
+    for (const TrmlMod& o : mods()) {
+        if (o.state != MOD_LOADED) continue;
+        for (size_t i = 0; i < o.rows.size(); ++i)
+            if (o.rows[i].kind == TRML_KEY && o.rows[i].value == vk && !(&o == &m && static_cast<int>(i) == row))
+                return say(o, o.title) + L" \u203A " + say(o, o.rows[i].label);
+    }
+    return {};
+}
+
+}  // namespace trml

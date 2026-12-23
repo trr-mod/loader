@@ -1,0 +1,255 @@
+// The menu's window and thread with a game window of our own (outside the screen, never in front) and with keys and a pad
+// that exist only here: the real keyboard and mouse are not touched. The mouse hook is therefore not covered.
+#include <atomic>
+
+#include "../common/modlist.h"
+#include "../core/files.h"
+#include "../core/game.h"
+#include "../core/input.h"
+#include "../core/views.h"
+#include "../menu/window.h"
+#include "check.h"
+
+using namespace trml;
+
+static std::atomic<bool> g_focus{true};
+static HWND g_game = nullptr;
+static bool (*g_held)() = nullptr;
+
+namespace trml::game {   // in place of core/game.cpp
+uint8_t* base = nullptr;
+void set_held(bool (*f)()) { g_held = f; }
+int language() { return 0; }
+bool covered() { return g_held && (g_held() || views::screen_open() || g_held()); }
+bool photo_mode() { return false; }
+uint32_t bit() { return TRML_GAME_TR2; }
+bool in_level() { return true; }
+void hook_input() {}
+HWND window() { return g_game; }
+bool focused() { return g_focus; }
+}  // namespace trml::game
+
+static std::atomic<SHORT> g_keys[256];
+static std::atomic<unsigned> g_pad{0};
+static std::atomic<short> g_stick{0};
+static SHORT key(int vk) {
+    const SHORT v = g_keys[vk];
+    if (v & 1) g_keys[vk] = static_cast<SHORT>(v & ~1);
+    return v;
+}
+static std::atomic<int> g_ticks{0};                     // the menu's: it asks for the pad once in each
+static bool pad(Pad* p) {
+    static const DWORD menu = GetCurrentThreadId();     // (a screen asks too, but there is none at first)
+    if (GetCurrentThreadId() == menu) ++g_ticks;
+    *p = {};
+    p->buttons = g_pad;
+    p->y = g_stick;
+    return true;
+}
+
+template <class F> static bool soon(F f, int ms = 2000) {
+    for (int t = 0; t < ms; t += 5) {
+        if (f()) return true;
+        Sleep(5);
+    }
+    return f();
+}
+static void ticks() {                                   // time for it to be seen, also when the computer is busy
+    const int from = g_ticks;
+    Sleep(50);
+    soon([&] { return g_ticks - from >= 3; });
+}
+static void tap(int vk) {
+    g_keys[vk] = static_cast<SHORT>(0x8000);
+    ticks();
+    g_keys[vk] = 0;
+    ticks();
+}
+static void pad_tap(unsigned b) {
+    g_pad = b;
+    ticks();
+    g_pad = 0;
+    ticks();
+}
+
+static bool overlay_visible() {
+    bool v = false;
+    EnumWindows([](HWND h, LPARAM p) -> BOOL {
+        DWORD pid;
+        wchar_t c[32], t[32];
+        GetWindowThreadProcessId(h, &pid);
+        if (pid == GetCurrentProcessId() && GetClassNameW(h, c, 32) && !wcscmp(c, L"TrModLoader") &&
+            GetWindowTextW(h, t, 32) && !wcscmp(t, L"TR Mod Loader"))
+            *reinterpret_cast<bool*>(p) = IsWindowVisible(h);
+        return TRUE;
+    }, reinterpret_cast<LPARAM>(&v));
+    return v;
+}
+
+int main() {
+    wchar_t cwd[MAX_PATH];
+    GetCurrentDirectoryW(MAX_PATH, cwd);
+    const std::wstring dir = std::wstring(cwd) + L"\\";
+    log_open(dir + L"test.log");
+    g_game = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, L"STATIC", L"", WS_POPUP, -6000, -6000, 1280, 720, nullptr,
+                             nullptr, nullptr, nullptr);
+
+    for (int i = 0; i < 2; ++i) mods().emplace_back().state = MOD_LOADED;
+    TrmlMod &own = mods()[0], &a = mods()[1];
+    own.id = "loader";
+    own.title = L"Loader";
+    own.ini = dir + L"loader.ini";
+    a.id = "a";
+    a.title = L"A";
+    a.ini = dir + L"a.ini";
+    std::string why;
+    TrmlRow r = {};
+    r.size = sizeof r;
+    r.kind = TRML_KEY;
+    r.id = "menu_key";
+    r.label = "Menu key";
+    r.value = VK_F11;
+    CHECK(add_row(own, r, &why));
+    r.kind = TRML_TOGGLE;
+    r.id = "pad";
+    r.value = 1;
+    CHECK(add_row(own, r, &why));
+    r.id = "on";
+    r.value = 0;
+    CHECK(add_row(a, r, &why));
+    r.kind = TRML_SLIDER;
+    r.id = "slider";
+    r.hi = 100;
+    r.step = 1;
+    CHECK(add_row(a, r, &why));
+    r.kind = TRML_KEY;
+    r.id = "key";
+    r.value = 'K';
+    CHECK(add_row(a, r, &why));
+    a.file = L"a.dll";
+    TrmlMod& b = mods().emplace_back();
+    b.file = L"b.dll";
+    files_add_rows();                                   // own: 0 menu_key, 1 pad, 2 heading, 3 a.dll, 4 b.dll
+
+    TrmlView v = {};                                    // a screen of A's
+    v.size = sizeof v;
+    v.kind = TRML_SCREEN;
+    v.id = "big";
+    v.draw = [](void*, const TrmlFrame* f) { return static_cast<int>(f->fresh); };
+    const char* no = "";
+    CHECK(views::add(a, v, &no));
+
+    input() = {key, pad, false};
+    views::start();
+    window::start();
+    CHECK(g_held && !g_held());
+    Sleep(200);
+    g_focus = false;
+    tap(VK_F11);                                        // another program is in front
+    CHECK(!window::open());
+    g_focus = true;
+    Sleep(50);
+    g_keys[VK_F11] = 1;                                 // pressed and let go between two ticks
+    CHECK(soon([] { return g_held(); }) && soon(overlay_visible));
+    tap(VK_RETURN);                                    // the page of A, on its first row
+    tap(VK_RETURN);
+    CHECK(value_of(a, "on") == 1);
+    tap(VK_DOWN);
+    tap(VK_RIGHT);
+    CHECK(value_of(a, "slider") == 1);
+    g_keys[VK_RIGHT] = static_cast<SHORT>(0x8000);      // held: goes on by itself
+    CHECK(soon([&] { return value_of(a, "slider") >= 6; }, 3000));
+    g_keys[VK_RIGHT] = 0;
+    Sleep(50);
+
+    // A new key: the one that opened the row and the menu's own are not taken for commands.
+    tap(VK_DOWN);
+    tap(VK_RETURN);
+    Sleep(50);
+    CHECK(value_of(a, "key") == 'K');
+    tap(VK_F11);
+    CHECK(window::open() && value_of(a, "key") == VK_F11);
+    tap(VK_RETURN);
+    tap(VK_LSHIFT);
+    CHECK(value_of(a, "key") == VK_LSHIFT);
+    tap(VK_RETURN);
+    tap(VK_ESCAPE);                                     // keeps the key, stays on the page
+    CHECK(window::open() && value_of(a, "key") == VK_LSHIFT);
+
+    // Behind another program the menu is not shown; back in front it is again.
+    g_focus = false;
+    CHECK(soon([] { return !overlay_visible(); }) && window::open());
+    g_focus = true;
+    CHECK(soon(overlay_visible));
+
+    // Page, hub, closed; everything is saved by then.
+    tap(VK_ESCAPE);
+    CHECK(window::open());
+    tap(VK_ESCAPE);
+    CHECK(!window::open() && soon([] { return !overlay_visible(); }));
+    CHECK(ini_get(a.ini, "settings", "on") == "1" && ini_get(a.ini, "settings", "key") == "LShift");
+    set_value(a, "on", 0);                              // by the mod, with the menu closed
+    CHECK(soon([&] { return ini_get(a.ini, "settings", "on") == "0"; }, 4000));
+
+    // The pad: one stick is not enough; both open it, the stick and A work, B goes back.
+    pad_tap(0x40);
+    CHECK(!window::open());
+    pad_tap(0xC0);
+    CHECK(window::open());
+    pad_tap(0x1000);
+    pad_tap(0x1000);
+    CHECK(value_of(a, "on") == 1);
+    g_stick = -30000;
+    Sleep(50);
+    g_stick = 0;
+    Sleep(50);
+    const double before = value_of(a, "slider");
+    pad_tap(8);
+    CHECK(value_of(a, "slider") == before + 1);
+    pad_tap(0x2000);
+
+    // The loader's page: Shift and an arrow, or LB / RB, move a file; an arrow alone moves the selection.
+    tap(VK_UP);                                         // (from A round to the loader, the last)
+    tap(VK_RETURN);
+    tap(VK_DOWN);
+    tap(VK_DOWN);                                       // a.dll
+    g_keys[VK_SHIFT] = static_cast<SHORT>(0x8000);
+    tap(VK_DOWN);
+    g_keys[VK_SHIFT] = 0;
+    CHECK(own.rows[4].user == &a && list_read(own.ini)[0].file == L"b.dll");
+    pad_tap(0x0100);
+    CHECK(own.rows[3].user == &a && list_read(own.ini)[0].file == L"a.dll");
+    pad_tap(0x0200);
+    CHECK(own.rows[4].user == &a);
+    tap(VK_UP);
+    tap(VK_RETURN);
+    CHECK(own.rows[3].user == &b && own.rows[3].value == 1 && list_read(own.ini)[0].on);
+    pad_tap(0x2000);
+    pad_tap(0x2000);
+    CHECK(!window::open());
+    // One thing at a time: a screen opened from the menu closes it, the menu closes a screen; the game is held throughout.
+    static std::atomic<bool> gap{false}, watch{true};
+    tap(VK_F11);
+    CHECK(window::open());
+    HANDLE t = CreateThread(nullptr, 0, [](LPVOID) -> DWORD {
+        while (watch)
+            if (!game::covered()) gap = true;
+        return 0;
+    }, nullptr, 0, nullptr);
+    Sleep(20);
+    CHECK(views::show(a, "big", true) && soon([] { return !window::open(); }) && views::screen_open());
+    Sleep(100);
+    tap(VK_F11);
+    CHECK(window::open() && !views::screen_open());
+    watch = false;
+    WaitForSingleObject(t, 1000);
+    CHECK(!gap);
+    tap(VK_F11);
+    CHECK(!window::open());
+    set_value(own, "pad", 0);
+    pad_tap(0xC0);
+    CHECK(!window::open());
+    const int code = finish();
+    fflush(stdout);
+    TerminateProcess(GetCurrentProcess(), static_cast<UINT>(code));   // (the menu thread never ends by itself)
+}

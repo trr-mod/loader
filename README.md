@@ -1,0 +1,196 @@
+# TR Mod Loader
+
+Carica più mod in **Tomb Raider I-III Remastered**: basta copiare una DLL nella cartella `mods` e accenderla dal menu di
+gioco. Le mod fatte con l'SDK hanno anche una pagina nel menu, tutte con la stessa grafica: descrivono soltanto le loro voci,
+al resto pensa il loader.
+
+Versione 0.9.0.
+
+## Giochi
+
+| Gioco | Cartella | Lanciatore: carica le DLL di `mods` | Menu e mod fatte con l'SDK |
+|---|---|---|---|
+| Tomb Raider I | `1` | sì, provato nel gioco | sì, provati nel gioco (versione 0.6.0) |
+| Tomb Raider II | `2` | sì, provato nel gioco | sì, provati nel gioco (versione 0.7.0) |
+| Tomb Raider III | `3` | sì, provato nel gioco | sì, provati nel gioco (versione 0.9.0) |
+
+Menu e mod fatte con l'SDK funzionano con la build Steam 25209630.
+
+Ogni gioco è una DLL a parte nella sua cartella, quindi ha la sua installazione, il suo `loader.ini` e le sue mod: si può
+installare il loader anche in uno solo. Si può passare da un gioco all'altro senza chiudere: menu e mod di un gioco si fermano
+quando se ne apre un altro.
+
+## Mod
+
+| Repository | Cosa aggiunge |
+|---|---|
+| `tr-mod-map` | mappa e minimappa dei luoghi già visti |
+| `tr-mod-cheats` | cheat da accendere dal menu |
+| [mods/demo](mods/demo) | l'esempio per chi scrive una mod, incluso qui |
+
+Per crearne una nuova: [Scrivere una mod](#scrivere-una-mod).
+
+## File
+
+In `dist\` c'è una cartella per gioco, come nel gioco:
+
+| File | A cosa serve |
+|---|---|
+| `tomb1.dll`, `tomb2.dll`, `tomb3.dll` | il lanciatore: carica le DLL accese e poi avvia il gioco originale (`tomb1_orig.dll`...), senza modificarlo |
+| `trml.dll` | ciò che serve alle mod fatte con l'SDK e al menu: impostazioni, tasti, chiamate a ogni passo del gioco |
+| `loader.ini` | elenco e ordine delle DLL, tasto e lingua del menu |
+| `mods\menu.dll` | il menu, l'unica DLL accesa in partenza |
+| `mods\demo.dll` | la mod di esempio, un controllo per tipo |
+
+## Installare
+
+A gioco chiuso, per ogni gioco che ti interessa. Qui i nomi sono quelli di Tomb Raider I; per il secondo sono `2` e
+`tomb2.dll`, per il terzo `3` e `tomb3.dll`.
+
+1. Nella cartella `1` del gioco, se non c'è già `tomb1_orig.dll`, rinomina `tomb1.dll` (l'originale) in `tomb1_orig.dll`.
+2. Copia lì **tutto** il contenuto di `dist\1`: `tomb1.dll`, `trml.dll`, `loader.ini` e la cartella `mods`. Se stai
+   aggiornando il loader, non copiare `loader.ini`: perderesti il tuo elenco.
+
+Se F11 non apre il menu, guarda `loader.log`: "copy all the files of the loader" significa che è stato
+copiato solo `tomb1.dll`.
+
+Per disinstallare cancella `tomb1.dll`, `trml.dll`, `loader.ini`, `loader.log`, `loader.1.log` e `mods`, poi rinomina
+`tomb1_orig.dll` in `tomb1.dll`.
+
+Un aggiornamento del gioco rimette il suo `tomb1.dll`: in quel caso `tomb1_orig.dll` è quello vecchio e va sostituito.
+
+Il menu e le mod fatte con l'SDK funzionano solo con la build indicata sopra. Con un'altra restano spenti e `loader.log` lo
+spiega; le altre DLL vengono caricate lo stesso.
+
+## Aggiungere una mod
+
+1. Copia la DLL nella cartella `mods` del gioco per cui è fatta e avvialo: viene aggiunta all'elenco, spenta.
+2. Apri il menu con F11, pagina "Loader e mod": accendila e, se serve, spostala.
+3. Riavvia il gioco. Le DLL vengono caricate dall'alto verso il basso.
+
+Lo stesso si può fare a mano, a gioco chiuso, nella sezione `[mods]` di `loader.ini`:
+
+    [mods]
+    menu.dll=1
+    demo.dll=1
+    altra.dll=0
+
+Con `menu.dll=0` il menu non c'è e le mod funzionano lo stesso: si accendono da `loader.ini` e si regolano da
+`mods\<id>.ini`, dove al primo avvio senza menu compaiono tutte le loro impostazioni. Con tutto a `0` non viene caricato nulla
+e il gioco resta quello originale.
+
+- Può essere caricata qualunque DLL a 64 bit che si attiva da sola. Se non usa l'SDK compare nell'elenco ma non ha una pagina.
+- Una mod che *sostituisce* `tomb1.dll`, come Tomb Raider Remastered Remastered, non funziona da `mods`.
+- Le sottocartelle di `mods` non vengono lette: una mod può tenerci i propri file.
+- Una mod dell'SDK che va in errore viene di solito spenta per quella sessione, e il motivo compare nel menu e in
+  `loader.log`. Un'altra DLL difettosa può invece chiudere il gioco: l'ultima riga "loading" di `loader.log` indica quale,
+  e basta metterla a `0`.
+- Una mod è un programma con gli stessi permessi del gioco: installa solo quelle di cui ti fidi.
+
+## Usare il menu
+
+| | Tastiera | Controller (tipo Xbox) |
+|---|---|---|
+| Aprire e chiudere | F11 | le due levette premute insieme |
+| Muoversi e cambiare un valore | frecce | croce direzionale o levetta sinistra |
+| Confermare | Invio o Spazio | A |
+| Indietro | Esc | B |
+| Spostare una mod nell'elenco | Shift + su / giù | LB / RB |
+| Valori predefiniti della pagina | R | |
+
+Funziona anche il mouse. Durante un livello il gioco resta fermo finché il menu è aperto.
+
+I colori sono quelli del gioco: oro in Tomb Raider I, verde nel II, azzurro e arancione nel III.
+
+## Lingue
+
+Menu, mappa e cheat sono tradotti nelle 20 lingue del gioco e seguono quella scelta nelle opzioni del gioco, anche se la cambi
+mentre giochi. Per averne una diversa c'è la voce "Lingua" nella pagina "Loader e mod" (o `language` in `loader.ini`).
+
+I testi sono in `lang\`, un file per lingua con righe `inglese = traduzione`; quelli di una mod sono nella sua cartella `lang`.
+Vengono messi nelle DLL quando si compila, quindi una correzione vale dopo `.\build.ps1`, che controlla anche che non manchi
+nessun testo. Le traduzioni non sono ancora state rilette da chi parla quelle lingue. `loader.log` resta in inglese.
+
+## Compilare
+
+Serve solo PowerShell 7. La prima volta viene scaricato il compilatore in `.toolchain\` (circa 180 MB, 700 su disco): non
+installa nulla e per toglierlo basta cancellare la cartella.
+
+    .\build.ps1          # crea dist\
+    .\build.ps1 -Test    # crea dist\ ed esegue le prove
+
+Le prove lavorano su copie in `build\run-...`; la cartella del gioco viene solo letta. Se il gioco non c'è, quelle che ne hanno
+bisogno vengono saltate; se è altrove, indicala con `-Game`. `build\` si può cancellare quando si vuole.
+
+## Scrivere una mod
+
+    .\tools\new-mod.ps1 -Name torcia -Title 'Torcia' -Author 'io'
+
+crea accanto a questa la repository `tr-mod-torcia`, a partire da [template](template): una mod che si compila subito, con una
+pagina nel menu, un interruttore e un contatore, più le prove, l'SDK e un README da completare. Poi, lì dentro:
+`.\build.ps1 -Test`. Il nome può avere solo a-z, 0-9 e _; una cartella che esiste già non viene toccata.
+
+Per una prova veloce senza repository basta `mods\<nome>\<nome>.cpp` qui: `build.ps1` ne fa `<nome>.dll` nelle
+cartelle `mods` di `dist\1`, `dist\2` e `dist\3`.
+
+Una mod minima:
+
+```cpp
+#include "../../sdk/trml.hpp"
+
+TRML_MOD("hello", "Hello", "1.0", "io", TRML_GAME_TR1)
+
+static trml::Value on;
+
+bool mod_init(trml::Mod& mod) {
+    mod.page("Hello", "Says hello");
+    on = mod.toggle("on", "Active", true);
+    mod.on_tick([](int phase) {
+        if (phase == TRML_TICK_POST && on) { /* 30 volte al secondo, sul thread del gioco */ }
+    });
+    return true;
+}
+```
+
+Controlli: `toggle`, `choice`, `slider`, `key`, `button`, `info`, più `heading` per i titoletti. Con `.session = true` il valore
+non viene salvato. [mods/demo/demo.cpp](mods/demo/demo.cpp) li usa tutti; le regole complete sono in
+[sdk/trml.h](sdk/trml.h), l'interfaccia C per chi non usa C++20. Un file `.rc` come [mods/demo/demo.rc](mods/demo/demo.rc)
+dà la descrizione che il menu mostra quando la mod è spenta.
+
+I testi si scrivono in inglese e il menu li mostra nella lingua del gioco: le traduzioni stanno in un file per lingua, come
+[mods/demo/lang/it.txt](mods/demo/lang/it.txt), aggiunto alla DLL con una riga del file `.rc`. Un testo senza traduzione resta
+in inglese. Quello che una mod disegna o compone da sé lo chiede con `trml::tr("...")`.
+
+`mod.hook(...)` mette una funzione della mod al posto di una del gioco, dopo aver controllato che i suoi primi byte siano
+quelli attesi. `tr-mod-cheats` lo usa per il fuoco, i pendii e gli spari.
+
+Una mod può anche disegnare sopra il gioco: `mod.hud(...)` per un riquadro durante il gioco, `mod.screen(...)` per una
+schermata intera. Il loader pensa a finestre, tasti, mouse e controller e tiene fermo il livello; la mod riempie solo i pixel.
+Queste funzioni girano sul thread di disegno, non su quello del gioco. `tr-mod-map` le usa entrambe.
+
+I colori del menu in ogni gioco sono in [sdk/trml.h](sdk/trml.h) (`trml_theme`): una mod che disegna da sé li chiede con
+`trml::theme()`, così resta intonata al resto. Una pagina senza colore proprio (`TRML_GOLD`) ha quello del gioco.
+
+Gli indirizzi del gioco non fanno parte dell'SDK: ogni mod tiene i propri, uno per gioco. La stessa DLL va bene per tutti i
+giochi: `tr-mod-map` e `tr-mod-cheats` hanno una tabella di indirizzi per gioco e scelgono all'avvio. L'ultimo valore di
+`TRML_MOD` dice per quali giochi è fatta (`TRML_GAME_TR1 | TRML_GAME_TR2 | TRML_GAME_TR3`): dichiara solo quelli
+per cui la mod ha gli indirizzi. Quale sta girando lo dice `trml::game()`.
+
+## Cartelle
+
+| | |
+|---|---|
+| `sdk` | l'interfaccia tra loader e mod |
+| `common` | gli indirizzi dei giochi e altro codice condiviso |
+| `loader` | il lanciatore: `tomb1.dll`, `tomb2.dll`, `tomb3.dll` |
+| `core` | `trml.dll` |
+| `menu` | `menu.dll` |
+| `lang` | le traduzioni del loader e del menu |
+| `mods` | la mod di esempio; ogni cartella qui dentro diventa una DLL |
+| `template` | da cui `tools\new-mod.ps1` crea una mod nuova |
+| `tests` | le prove |
+| `tools` | il compilatore, il controllo delle traduzioni, `new-mod.ps1` |
+
+## Licenza
+
+MIT. Gli indirizzi del gioco, gli agganci e lo stile del menu derivano da Tomb Raider Remastered Remastered di linerec (MIT).
