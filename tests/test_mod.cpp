@@ -1,4 +1,4 @@
-// A mod that uses what the demo does not: a hook on the game, a screen and a HUD.
+// A mod that uses what rows\ does not: a hook on the game, a screen and a HUD.
 #include "../common/games.h"
 #include "../sdk/trml.hpp"
 

@@ -26,7 +26,6 @@ quando se ne apre un altro.
 |---|---|
 | `tr-mod-map` | mappa e minimappa dei luoghi già visti |
 | `tr-mod-cheats` | cheat da accendere dal menu |
-| [mods/demo](mods/demo) | l'esempio per chi scrive una mod, incluso qui |
 
 Per crearne una nuova: [Scrivere una mod](#scrivere-una-mod).
 
@@ -40,7 +39,6 @@ In `dist\` c'è una cartella per gioco, come nel gioco:
 | `trml.dll` | ciò che serve alle mod fatte con l'SDK e al menu: impostazioni, tasti, chiamate a ogni passo del gioco |
 | `loader.ini` | elenco e ordine delle DLL, tasto e lingua del menu |
 | `mods\menu.dll` | il menu, l'unica DLL accesa in partenza |
-| `mods\demo.dll` | la mod di esempio, un controllo per tipo |
 
 ## Installare
 
@@ -78,7 +76,7 @@ Lo stesso si può fare a mano, a gioco chiuso, nella sezione `[mods]` di `loader
 
     [mods]
     menu.dll=1
-    demo.dll=1
+    map.dll=1
     altra.dll=0
 
 Con `menu.dll=0` il menu non c'è e le mod funzionano lo stesso: si accendono da `loader.ini` e si regolano da
@@ -169,12 +167,12 @@ bool mod_init(trml::Mod& mod) {
 ```
 
 Controlli: `toggle`, `choice`, `slider`, `key`, `button`, `info`, più `heading` per i titoletti. Con `.session = true` il valore
-non viene salvato. [mods/demo/demo.cpp](mods/demo/demo.cpp) li usa tutti; le regole complete sono in
-[sdk/trml.h](sdk/trml.h), l'interfaccia C per chi non usa C++20. Un file `.rc` come [mods/demo/demo.rc](mods/demo/demo.rc)
+non viene salvato. I loro parametri sono in [sdk/trml.hpp](sdk/trml.hpp); le regole complete sono in
+[sdk/trml.h](sdk/trml.h), l'interfaccia C per chi non usa C++20. Un file `.rc` come [quello del template](template/src/NAME.rc)
 dà la descrizione che il menu mostra nell'elenco delle mod.
 
 I testi si scrivono in inglese e il menu li mostra nella lingua del gioco: le traduzioni stanno in un file per lingua, come
-[mods/demo/lang/it.txt](mods/demo/lang/it.txt), aggiunto alla DLL con una riga del file `.rc`. Un testo senza traduzione resta
+[template/lang/it.txt](template/lang/it.txt), aggiunto alla DLL con una riga del file `.rc`. Un testo senza traduzione resta
 in inglese. Quello che una mod disegna o compone da sé lo chiede con `trml::tr("...")`.
 
 Mentre si gioca una mod può cambiare il testo di una voce `info` con `.text(...)`, la descrizione di qualsiasi voce con `.desc(...)` e
@@ -205,7 +203,7 @@ per cui la mod ha gli indirizzi. Quale sta girando lo dice `trml::game()`.
 | `core` | `trml.dll` |
 | `menu` | `menu.dll` |
 | `lang` | le traduzioni del loader e del menu |
-| `mods` | la mod di esempio; ogni cartella qui dentro diventa una DLL |
+| `mods` | non c'è in partenza: per le prove veloci, ogni cartella qui dentro diventa una DLL |
 | `template` | da cui `tools\new-mod.ps1` crea una mod nuova |
 | `tests` | le prove |
 | `tools` | il compilatore, il controllo delle traduzioni, la versione e lo zip, `new-mod.ps1` |

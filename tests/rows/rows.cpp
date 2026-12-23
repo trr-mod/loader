@@ -1,9 +1,7 @@
-// The example mod: one row of every kind, and nothing that changes the game. A new mod can start as a copy of it.
+// A mod for the tests: one row of every kind, and nothing that changes the game. It is not part of dist\.
 #include "../../sdk/trml.hpp"
 
-TRML_MOD("demo", "Demo", "1.0", "TR Mod Loader", TRML_GAME_TR1 | TRML_GAME_TR2 | TRML_GAME_TR3)
-
-using trml::tr;
+TRML_MOD("rows", "Rows", "1.0", "TR Mod Loader", TRML_GAME_TR1 | TRML_GAME_TR2 | TRML_GAME_TR3)
 
 static trml::Value counting, speed, volume, ticks_text, key_text;
 static int ticks = 0, presses = 0;
@@ -25,7 +23,7 @@ static void on_tick(int phase) {
 }
 
 bool mod_init(trml::Mod& mod) {
-    mod.page("Demo", "One of every control", TRML_MOSS);
+    mod.page("Rows", "One of every control", TRML_MOSS);
 
     mod.heading("Saved settings");
     counting = mod.toggle("counting", "Count the ticks", true,

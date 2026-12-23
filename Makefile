@@ -17,7 +17,7 @@ TOMB := dist/1/tomb1.dll dist/2/tomb2.dll dist/3/tomb3.dll
 
 .PHONY: all tests
 all: $(TOMB) dist/1/trml.dll dist/1/mods/menu.dll $(MODS:%=dist/1/mods/%.dll)
-tests: all $(patsubst %,build/tests/%_test.exe,menu window views game loader pages) $(BAD:%=build/tests/bad_%.dll) build/tests/generic.dll build/tests/test.dll
+tests: all $(patsubst %,build/tests/%_test.exe,menu window views game loader pages) $(BAD:%=build/tests/bad_%.dll) build/tests/generic.dll build/tests/test.dll build/tests/rows.dll
 
 $(TOMB): $(UTIL) $(call obj,loader/loader) loader/loader.def
 	$(CXX) -shared $(LINK) -o $@ $^ $(LIBS)
@@ -48,12 +48,14 @@ build/tests/bad_%.dll: tests/bad_mod.cpp sdk/trml.hpp sdk/trml.h
 	$(CXX) $(filter-out -MMD -MP,$(FLAGS)) -DBAD_$* -shared $(LINK) -o $@ $<
 build/tests/test.dll: tests/test_mod.cpp sdk/trml.hpp sdk/trml.h common/games.h
 	$(CXX) $(filter-out -MMD -MP,$(FLAGS)) -shared $(LINK) -o $@ $<
+build/tests/rows.dll: $(call obj,tests/rows/rows tests/rows/rows.rc)
+	$(CXX) -shared $(LINK) -o $@ $^ $(LIBS)
 build/tests/generic.dll: tests/generic.cpp
 	$(CXX) $(filter-out -MMD -MP,$(FLAGS)) -shared $(LINK) -o $@ $<
 
 build/obj/%.o: %.cpp
 	$(CXX) $(FLAGS) -c $< -o $@
-build/obj/%.rc.o: %.rc $(wildcard lang/*.txt mods/*/lang/*.txt)
+build/obj/%.rc.o: %.rc $(wildcard lang/*.txt mods/*/lang/*.txt tests/rows/lang/*.txt)
 	x86_64-w64-mingw32-windres $< -o $@
 
 .SECONDARY:

@@ -10,7 +10,7 @@ $ErrorActionPreference = 'Stop'
 $loader = Split-Path $PSScriptRoot
 if (-not $To) { $To = Split-Path $loader }
 if ($Name -cnotmatch '^[a-z][a-z0-9_]{0,30}$') { throw "-Name: a letter first, then only a-z, 0-9 and _, 31 at most (got '$Name')" }
-if ($Name -in 'loader', 'menu', 'demo') { throw "-Name: '$Name' is a name of the loader's own" }
+if ($Name -in 'loader', 'menu') { throw "-Name: '$Name' is a name of the loader's own" }
 if (-not $Title) { $Title = $Name.Substring(0, 1).ToUpper() + $Name.Substring(1).Replace('_', ' ') }
 foreach ($t in $Title, $Author) { if ($t -match '["\\\r\n@]') { throw "-Title, -Author: no quotes, backslashes or @ (got '$t')" } }
 $dir = Join-Path $To "tr-mod-$Name"

@@ -1,7 +1,7 @@
 // The finished files in a folder like the game's: tomb1.dll is loaded and called as tomb123.exe does, beside a copy of the
 // game's own DLL (whose two exports are replaced in memory, so that the game does not start).
 // loader_test <the game: 1, 2, 3> <mode>, in an empty folder.
-//   normal: menu and demo, generic DLLs in their order, new files.   nomenu: demo and test_mod.cpp without the menu.
+//   normal: menu and rows\ (a mod with every kind of row), generic DLLs in their order, new files.   nomenu: rows\ and test_mod.cpp without the menu.
 //   nothing: all off.   alone: only tomb1.dll was copied.   altered: an unknown build of the game.   badmods: mods that
 //   misbehave.   three: the three games in one process, as they are in tomb123.exe, and the player goes from one to another.
 #include <cstring>
@@ -98,8 +98,9 @@ static int64_t saves(int64_t) { return 5; }
         copy(L"..\\original" + std::to_wstring(n) + L".dll", tomb + L"_orig.dll");
         const std::wstring own = L"alfa" + std::to_wstring(n) + L".dll";
         copy(tests + L"generic.dll", d + L"mods\\" + own);
-        for (const wchar_t* f : {L"mods\\menu.dll", L"mods\\demo.dll"}) copy(dist + d + f, d + f);
-        CHECK(trml::list_write(full(d + L"loader.ini"), {{own, true}, {L"demo.dll", true}}));
+        copy(dist + d + L"mods\\menu.dll", d + L"mods\\menu.dll");
+        copy(tests + L"rows.dll", d + L"mods\\rows.dll");
+        CHECK(trml::list_write(full(d + L"loader.ini"), {{own, true}, {L"rows.dll", true}}));
     }
     // As the exe does: all of them first, then the saves of each, then one after the other.
     int64_t (*const own_run[])(int64_t) = {nullptr, game_run<1>, game_run<2>, game_run<3>};
@@ -148,8 +149,9 @@ int main(int argc, char** argv) {
     const std::wstring root = L"..\\..\\..\\dist\\", dist = root + n + L"\\", tests = L"..\\..\\tests\\";
     if (mode == "three") three(root, tests);
     CreateDirectoryW(L"mods", nullptr);
-    for (const wchar_t* f : {tomb.c_str(), L"trml.dll", L"loader.ini", L"mods\\menu.dll", L"mods\\demo.dll"})
+    for (const wchar_t* f : {tomb.c_str(), L"trml.dll", L"loader.ini", L"mods\\menu.dll"})
         if (mode != "alone" || f == tomb) copy(dist + f, f);
+    if (mode != "alone") copy(tests + L"rows.dll", L"mods\\rows.dll");
     copy(L"..\\original" + n + L".dll", tomb_orig);
     const std::wstring ini = full(L"loader.ini");
     if (mode != "alone") CHECK(trml::list_read(ini).empty());   // as it is shipped: the menu is added by itself
@@ -157,25 +159,25 @@ int main(int argc, char** argv) {
     std::vector<ListEntry> want;                        // the list after the start
     if (mode == "normal") {
         for (const wchar_t* g : {L"mods\\zeta.dll", L"mods\\alfa.dll", L"mods\\nuova.dll", L"mods\\a=b.dll"}) copy(tests + L"generic.dll", g);
-        CHECK(trml::list_write(ini, {{L"zeta.dll", true}, {L"DEMO.dll", true}, {L"alfa.dll", true}}));
-        want = {{L"zeta.dll", true}, {L"DEMO.dll", true}, {L"alfa.dll", true}, {L"menu.dll", true}, {L"nuova.dll", false}};
+        CHECK(trml::list_write(ini, {{L"zeta.dll", true}, {L"ROWS.dll", true}, {L"alfa.dll", true}}));
+        want = {{L"zeta.dll", true}, {L"ROWS.dll", true}, {L"alfa.dll", true}, {L"menu.dll", true}, {L"nuova.dll", false}};
     } else if (mode == "nomenu") {
         copy(tests + L"test.dll", L"mods\\test.dll");
-        want = {{L"menu.dll", false}, {L"demo.dll", true}, {L"test.dll", true}};
+        want = {{L"menu.dll", false}, {L"rows.dll", true}, {L"test.dll", true}};
         CHECK(trml::list_write(ini, want));
     } else if (mode == "alone") {
-        want = {{L"menu.dll", true}, {L"demo.dll", false}};   // (the whole folder is empty: the list is kept)
+        want = {{L"menu.dll", true}, {L"rows.dll", false}};   // (the whole folder is empty: the list is kept)
         CHECK(trml::list_write(ini, want));
     } else if (mode == "nothing") {
         CHECK(trml::list_write(ini, {{L"menu.dll", false}}));
-        want = {{L"menu.dll", false}, {L"demo.dll", false}};
+        want = {{L"menu.dll", false}, {L"rows.dll", false}};
     } else if (mode == "altered") {
         std::ofstream(("tomb" + std::to_string(game->number) + "_orig.dll").c_str(), std::ios::binary | std::ios::app) << 'x';
         copy(tests + L"generic.dll", L"mods\\alfa.dll");
-        want = {{L"menu.dll", true}, {L"demo.dll", true}, {L"alfa.dll", true}};
+        want = {{L"menu.dll", true}, {L"rows.dll", true}, {L"alfa.dll", true}};
         CHECK(trml::list_write(ini, want));
     } else {
-        want = {{L"menu.dll", true}, {L"gone.dll", true}, {L"demo.dll", true}, {L"gone-off.dll", false}};
+        want = {{L"menu.dll", true}, {L"gone.dll", true}, {L"rows.dll", true}, {L"gone-off.dll", false}};
         for (const char* b : {"init", "tick", "key", "api", "dup", "game"}) {
             const std::wstring n = L"bad_" + wide(b) + L".dll";
             copy(tests + n, L"mods\\" + n);
@@ -219,18 +221,18 @@ int main(int argc, char** argv) {
     wchar_t seen[256] = L"";                            // the generic DLLs, in the order they were loaded
     GetEnvironmentVariableW(L"TRML_SEEN", seen, 256);
     const std::wstring order = seen;
-    const char* const demo_runs = "running, 11 rows";
+    const char* const rows_runs = "running, 11 rows";
     const char* const menu_runs = "menu: ready, on F11";
 
     if (mode == "normal") {
-        CHECK(!untouched && logged(demo_runs) && logged(menu_runs, 5000) && !logged("refused"));
+        CHECK(!untouched && logged(rows_runs) && logged(menu_runs, 5000) && !logged("refused"));
         CHECK(logged("language: ru") && !logged("language: de"));
         set_language(1);                                // changed in the game's options: at once
         CHECK(logged("language: de", 5000));
         CHECK(order == L"zeta.dll alfa.dll " && !is_loaded(L"nuova.dll") && !logged("views: ready"));
         CHECK(logged("nuova.dll: new, added to loader.ini, off") && logged("a=b.dll: loader.ini cannot hold this name"));
     } else if (mode == "nomenu") {
-        CHECK(!untouched && logged(demo_runs) && logged("no menu") && !is_loaded(L"menu.dll") && !logged(menu_runs, 300));
+        CHECK(!untouched && logged(rows_runs) && logged("no menu") && !is_loaded(L"menu.dll") && !logged(menu_runs, 300));
         CHECK(logged("mod 'test' 1 (test.dll): running, 2 rows") && logged("views: ready, 2", 5000));
         CHECK(read("mods/test.ini").find("screen_key=M") != std::string::npos);
         // Its hook: refused with the wrong bytes, then in place, and the game's own function still behind it.
@@ -240,20 +242,20 @@ int main(int argc, char** argv) {
         const auto slide = reinterpret_cast<int (*)(uint8_t*, uint8_t*)>(orig + game->test_slide);
         uint8_t flat[0x100] = {};
         CHECK(slide(nullptr, flat) == 4242 && slide(flat, flat) == 0);
-        const std::string d = read("mods/demo.ini");    // every setting, to be edited by hand; not those of the session
+        const std::string d = read("mods/rows.ini");    // every setting, to be edited by hand; not those of the session
         CHECK(d.find("volume=50") != std::string::npos && d.find("hello_key=K") != std::string::npos && d.find("cheat") == std::string::npos);
     } else if (mode == "nothing") {
-        CHECK(untouched && logged("nothing is switched on") && !is_loaded(L"trml.dll") && !is_loaded(L"demo.dll") && !logged("there is no DLL"));
+        CHECK(untouched && logged("nothing is switched on") && !is_loaded(L"trml.dll") && !is_loaded(L"rows.dll") && !logged("there is no DLL"));
     } else if (mode == "alone") {
         CHECK(untouched && logged("there is no DLL in") && logged("trml.dll is not here either") && logged("nothing is switched on"));
     } else if (mode == "altered") {
-        CHECK(untouched && logged("not a supported build") && !logged(demo_runs) && !logged(menu_runs, 300));
+        CHECK(untouched && logged("not a supported build") && !logged(rows_runs) && !logged(menu_runs, 300));
         CHECK(order == L"alfa.dll ");                   // (those that need nothing of the loader run all the same)
     } else {
-        CHECK(!untouched && logged(demo_runs) && logged(menu_runs, 5000));
+        CHECK(!untouched && logged(rows_runs) && logged(menu_runs, 5000));
         CHECK(logged("mod 'bad_init': crashed at its start (code C0000005)"));
         CHECK(logged("row 'Not An Id' refused") && logged("row 'fine' refused") && logged("mod 'bad_key' 1 (bad_key.dll): running, 1 rows"));
-        CHECK(logged("newer version of the loader") && logged("same id is already there (demo.dll)"));
+        CHECK(logged("newer version of the loader") && logged("same id is already there (rows.dll)"));
         CHECK(logged("text.dll: Windows cannot load it"));
         CHECK(logged("] gone.dll: no longer in the mods folder") && logged("gone-off.dll: no longer in the mods folder"));
         CHECK(logged("mod 'bad_game.dll': it is for another game") && !is_loaded(L"other.dll") && !is_loaded(L"newer.dll"));

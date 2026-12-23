@@ -13,14 +13,16 @@ $bin = & "$PSScriptRoot\tools\get-toolchain.ps1"
 $env:PATH = "$bin;$env:PATH"
 
 $dirs = @('dist\1\mods', 'dist\2\mods', 'dist\3\mods', 'build\tests', 'build\obj\loader', 'build\obj\core', 'build\obj\menu',
-          'build\obj\common', 'build\obj\tests')
-$dirs += Get-ChildItem mods -Directory | ForEach-Object { "build\obj\mods\$($_.Name)" }
+          'build\obj\common', 'build\obj\tests\rows')
+# (mods\ is only there when somebody tries a mod in it: README.md)
+$mods = @(Get-ChildItem mods -Directory -ErrorAction Ignore)
+$dirs += $mods | ForEach-Object { "build\obj\mods\$($_.Name)" }
 $dirs | ForEach-Object { New-Item -ItemType Directory -Force $_ | Out-Null }
 
 # The texts first: a wrong one is found before anything is built.
 & "$PSScriptRoot\tools\check-lang.ps1" lang (Get-ChildItem core\strings.h, core\*.cpp, menu\menu.rc)
 if ($LASTEXITCODE) { exit 1 }
-foreach ($m in Get-ChildItem mods -Directory | Where-Object { Test-Path "$_\lang" }) {
+foreach ($m in $mods + (Get-Item tests\rows) | Where-Object { Test-Path "$_\lang" }) {
     & "$PSScriptRoot\tools\check-lang.ps1" "$m\lang" (Get-ChildItem "$m\*" -Include *.cpp, *.h, *.rc)
     if ($LASTEXITCODE) { exit 1 }
 }
@@ -30,7 +32,7 @@ $goal = if ($Test) { 'tests' } else { 'all' }
 if ($LASTEXITCODE) { Write-Host 'BUILD FAILED' -ForegroundColor Red; exit 1 }
 foreach ($n in 1, 2, 3) { Copy-Item loader.ini "dist\$n\loader.ini" }
 foreach ($n in 2, 3) { Copy-Item dist\1\trml.dll "dist\$n\trml.dll" }
-foreach ($m in @('menu') + (Get-ChildItem mods -Directory).Name) { foreach ($n in 2, 3) { Copy-Item "dist\1\mods\$m.dll" "dist\$n\mods\$m.dll" } }
+foreach ($m in @('menu') + @($mods | ForEach-Object Name)) { foreach ($n in 2, 3) { Copy-Item "dist\1\mods\$m.dll" "dist\$n\mods\$m.dll" } }
 Write-Host 'built: dist\'
 if (-not $Test) { exit 0 }
 
@@ -57,7 +59,7 @@ foreach ($n in 1, 2, 3) {
 if ($own -contains 1) { 'nothing', 'alone', 'badmods' | ForEach-Object { Add-Run "loader-$_" 'loader' @('1', $_) } }
 if ($own.Count -eq 3) { Add-Run 'loader-three' 'loader' @('1', 'three') } else { Skip 'the three games together: their DLLs' }
 # Every page in every language. The two mods too, if they are beside this one and built; the pictures stay in build\run-...
-$pages = @("$PSScriptRoot\dist\1\mods\menu.dll", "$PSScriptRoot\dist\1\mods\demo.dll", "$PSScriptRoot\..\tr-mod-map\dist\1\mods\map.dll",
+$pages = @("$PSScriptRoot\dist\1\mods\menu.dll", "$PSScriptRoot\build\tests\rows.dll", "$PSScriptRoot\..\tr-mod-map\dist\1\mods\map.dll",
            "$PSScriptRoot\..\tr-mod-cheats\dist\1\mods\cheats.dll") | Where-Object { Test-Path $_ } | ForEach-Object { "`"$((Resolve-Path $_).Path)`"" }
 0, 5, 10, 15 | ForEach-Object { Add-Run "pages-$_" 'pages' (@("$_", '5') + $pages) }   # (five languages each)
 # The template makes a mod that builds and runs in this loader.

@@ -1,5 +1,5 @@
 ; English = it (UTF-8, one text a line)
-Demo = Demo
+Rows = Righe
 One of every control = Un esempio per ogni controllo
 Saved settings = Impostazioni salvate
 Count the ticks = Conta i tick
@@ -21,4 +21,4 @@ Ticks counted = Tick contati
 Key presses = Pressioni del tasto
 Start again from zero = Riparti da zero
 Reset = Azzera
-Example mod, one of every control = Mod di esempio, un controllo per tipo
+Test mod, one of every control = Mod di prova, un controllo per tipo
