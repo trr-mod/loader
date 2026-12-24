@@ -40,6 +40,7 @@ static Poll g_other_next = nullptr;
 static uint32_t other_mod_poll(void* b, int d) { return g_other_next(b, d); }
 
 static SHORT g_key = 0;
+static bool g_ctrl = false;
 static int g_presses = 0;
 
 int main(int argc, char** argv) {
@@ -85,6 +86,7 @@ int main(int argc, char** argv) {
 
     game::set_running(true);
     // A tick: the mod is called before and after Lara moves.
+    mods().emplace_back();                              // (the loader's own page)
     TrmlMod& m = mods().emplace_back();
     m.id = "m";
     m.state = MOD_LOADED;
@@ -124,7 +126,7 @@ int main(int argc, char** argv) {
     CHECK(set_value(m, "on", 0) && control(1, 0) == 77 && ini_get(m.ini, "settings", "on") == "0");
 
     // The mods' keys: a press counts once, not while something else has the player's attention, nor right after it.
-    input().key = [](int vk) { return vk == 'K' ? g_key : SHORT(0); };
+    input().key = [](int vk) { return vk == 'K' ? g_key : vk == VK_CONTROL && g_ctrl ? SHORT(-32768) : SHORT(0); };
     auto frame = [&](SHORT key, bool usable, int menu_key = 0) {
         g_key = key;
         keys_tick(usable, menu_key);
@@ -138,6 +140,35 @@ int main(int argc, char** argv) {
     CHECK(frame(held, false) == 0 && frame(held, true) == 0 && frame(held, true) == 0 && frame(0, true) == 0);
     CHECK(frame(0, false) == 0 && frame(held, true) == 0 && frame(0, true) == 0 && frame(held, true) == 1);
     CHECK(frame(0, true, 'K') == 0 && frame(held, true, 'K') == 0 && frame(0, true) == 0);   // the menu has the same key
+    m.state = MOD_LOADED;                               // so has the page of a mod: the menu's too, if there is one
+    set_page_key(m, 'K');
+    CHECK(page_key(m) == 'K');
+    CHECK(frame(0, true, VK_F11) == 0 && frame(held, true, VK_F11) == 0 && frame(0, true) == 0 && frame(held, true) == 1);
+    set_page_key(m, 0);
+    CHECK(frame(0, true, VK_F11) == 0 && frame(held, true, VK_F11) == 1 && frame(0, true) == 0);
+    // Ctrl+K: only with Ctrl. K alone also counts with Ctrl held, unless Ctrl+K is something else.
+    auto stroke = [&](bool ctrl, int menu_key = 0) {
+        g_ctrl = ctrl;
+        const int n = frame(held, true, menu_key);
+        frame(0, true, menu_key);
+        g_ctrl = false;
+        return n;
+    };
+    static int g_others = 0;
+    CHECK(stroke(true) == 1 && stroke(false) == 1);
+    CHECK(set_value(m, "key", 'K' | TRML_CTRL) && value_of(m, "key") == ('K' | TRML_CTRL) && stroke(true) == 1 && stroke(false) == 0);
+    r.kind = TRML_KEY;
+    r.id = "plain";
+    r.value = 'K';
+    r.on_press = [](void*, const char*) { ++g_others; };
+    CHECK(add_row(m, r, &why));
+    CHECK(stroke(true) == 1 && g_others == 0 && stroke(false) == 0 && std::exchange(g_others, 0) == 1);
+    set_page_key(m, 'K');                               // the menu's K leaves Ctrl+K alone, its Ctrl+K does not
+    CHECK(stroke(true, VK_F11) == 1 && stroke(false, VK_F11) == 0 && g_others == 0);
+    set_page_key(m, 'K' | TRML_CTRL);
+    CHECK(stroke(true, VK_F11) == 0 && g_others == 0 && stroke(false, VK_F11) == 0 && std::exchange(g_others, 0) == 1);
+    set_page_key(m, 0);
+    CHECK(set_value(m, "plain", 0) && set_value(m, "key", 'K'));
     Sleep(350);                                         // a loading screen
     CHECK(frame(held, true) == 0 && frame(0, true) == 0 && frame(held, true) == 1);
 

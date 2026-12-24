@@ -16,6 +16,7 @@ struct Input {
     bool mouse;            // take the mouse
 };
 Input& input();
+int held_now();            // TRML_CTRL, TRML_SHIFT, TRML_ALT
 
 // The mouse is taken by a hook, so the game's camera does not turn and its cursor stays where it is. One at a time: who
 // takes it last has it.

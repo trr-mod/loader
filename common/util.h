@@ -10,7 +10,7 @@
 
 #include <string>
 
-#define TRML_VERSION L"0.10.0"
+#define TRML_VERSION L"0.12.0"
 
 namespace trml {
 
@@ -44,8 +44,12 @@ bool guarded(void (*f)(void*), void* u, unsigned long* code);
 std::string ini_get(const std::wstring& file, const char* section, const char* key);   // "" when there is none
 bool ini_set(const std::wstring& file, const char* section, const char* key, const std::string& value);
 
-std::wstring key_name(int vk);             // "F11", "M", "Mouse 4"...; "" for 0
-std::string key_id(int vk);                // the same as written in a settings file
+// A key is a virtual key plus the TRML_CTRL, TRML_SHIFT, TRML_ALT (sdk/trml.h) that are held with it.
+std::wstring key_name(int key);            // "F11", "M", "Ctrl+L", "Mouse 4"...; "" for 0
+std::string key_id(int key);               // the same as written in a settings file
 int key_parse(const std::string& s);       // and back; -1 = not a key
+int key_valid(int key);                    // without what makes no sense; 0 = none
+// A press of vk with `held` (TRML_CTRL...): how many of those the key asks for, -1 when the press is not of this key.
+int key_rank(int key, int vk, int held);
 
 }  // namespace trml

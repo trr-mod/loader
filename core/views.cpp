@@ -227,7 +227,8 @@ void screens(HWND game, bool focused, POINT o, int w, int h, ULONGLONG now) {
         int button = 0;
         const TrmlInput in = input_read(&button, now);
         const int key = i.key.empty() ? 0 : static_cast<int>(value_of(*i.mod, i.key.c_str()));
-        close = (g_keys[VK_ESCAPE] & 2) || (in.pad_pressed & 0x2000) || (key > 0 && ((g_keys[key & 255] & 2) || button == key));
+        const int vk = key & 255, held = (g_keys[VK_CONTROL] & 1 ? TRML_CTRL : 0) | (g_keys[VK_SHIFT] & 1 ? TRML_SHIFT : 0) | (g_keys[VK_MENU] & 1 ? TRML_ALT : 0);
+        close = (g_keys[VK_ESCAPE] & 2) || (in.pad_pressed & 0x2000) || (key_rank(key, vk, held) >= 0 && ((g_keys[vk] & 2) || button == vk));
         if (!close) present(i, o, w, h, &in, now);
     }
     if (close) {

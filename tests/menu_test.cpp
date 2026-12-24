@@ -90,6 +90,13 @@ int main() {
     // Names of keys: each one written to a file is read back as itself.
     for (int vk = 1; vk < 256; ++vk) CHECK(key_parse(key_id(vk)) == vk);
     CHECK(key_parse("none") == 0 && key_parse("nonsense") == -1);
+    for (int held = 0; held < 8; ++held)
+        for (const int vk : {int('L'), VK_F5, VK_OEM_PLUS, VK_XBUTTON1}) CHECK(key_parse(key_id(vk | held << 8)) == (vk | held << 8));
+    CHECK(key_id('L' | TRML_CTRL) == "Ctrl+L" && key_name(VK_F5 | TRML_CTRL | TRML_SHIFT | TRML_ALT) == L"Ctrl+Shift+Alt+F5");
+    CHECK(key_parse("alt+ctrl+l") == ('L' | TRML_CTRL | TRML_ALT) && key_parse("Ctrl+") == -1 && key_parse("Ctrl+none") == -1 && key_parse("Ctrl+what") == -1);
+    CHECK(key_valid(VK_LCONTROL | TRML_CTRL) == VK_LCONTROL && key_valid(TRML_CTRL) == 0 && key_id(TRML_CTRL).empty() && key_name(0).empty());
+    CHECK(key_rank('L', 'L', TRML_CTRL) == 0 && key_rank('L' | TRML_CTRL, 'L', TRML_CTRL | TRML_ALT) == 1 && key_rank('L' | TRML_CTRL, 'L', TRML_ALT) == -1);
+    CHECK(key_rank('L', 'M', 0) == -1 && key_rank(0, 0, 0) == -1);
 
     // The loader's page, a mod with every kind of row, a mod that crashes, one that is off.
     ini_set(dir + L"a.ini", "settings", "slider", "33");      // not on a step
@@ -360,6 +367,133 @@ int main() {
     }
     m.nav(NAV_MENU);
     CHECK(m.screen() == SCREEN_NONE);
+
+    // A page's own key: none at first, chosen in the list; it opens the page from anywhere and closes it.
+    TrmlMod& c = mods().emplace_back();
+    c.id = "c";
+    c.title = L"Terza";
+    c.desc = L"Una terza mod";
+    c.ini = dir + L"c.ini";
+    c.state = MOD_LOADED;
+    ini_set(c.ini, "settings", "page-key", "F7");
+    load_page_key(c);
+    CHECK(page_key(c) == 0);                            // (no page, no key)
+    CHECK(add(c, row(TRML_TOGGLE, "one", "Uno")));
+    ini_set(c.ini, "settings", "page-key", "rubbish");
+    load_page_key(c);
+    CHECK(page_key(a) == 0 && page_key(c) == 0 && page_key(own) == 0);
+    m.open_by_key(0);
+    m.open_by_key(VK_F6);
+    m.nav(NAV_KEY);
+    CHECK(m.screen() == SCREEN_NONE && !m.waiting());
+    m.nav(NAV_MENU);                                    // a, c, the loader
+    while (m.view(true).sel != 2) m.nav(NAV_DOWN);
+    m.nav(NAV_KEY);
+    CHECK(m.waiting() && m.view(true).hub[2].waiting);  // the loader's own page can have one too
+    m.key('L' | TRML_CTRL);
+    CHECK(page_key(own) == ('L' | TRML_CTRL) && m.view(true).hub[2].key == L"Ctrl+L" && m.view(true).hub[2].warn.empty());
+    CHECK(draw(m, 1920, 1080, (dir + L"hub_loader.png").c_str()));
+    save_all();
+    CHECK(ini_get(own.ini, "settings", "page-key") == "Ctrl+L");
+    m.close();
+    m.open_by_key('L');
+    CHECK(m.screen() == SCREEN_NONE);
+    m.open_by_key('L' | TRML_CTRL);
+    CHECK(m.view(true).title == say(own, own.title) && m.view(true).direct);
+    m.nav(NAV_BACK);
+    CHECK(m.screen() == SCREEN_NONE);
+    m.nav(NAV_MENU);
+    CHECK(m.view(true).sel == 2);
+    m.nav(NAV_UNKEY);
+    CHECK(page_key(own) == 0);
+    save_all();
+    load_page_key(own, VK_F11 | TRML_SHIFT);            // taken away: it stays so
+    CHECK(page_key(own) == 0);
+    ini_set(own.ini, "settings", "page-key", "");       // never chosen: the default
+    load_page_key(own, VK_F11 | TRML_SHIFT);
+    CHECK(page_key(own) == (VK_F11 | TRML_SHIFT));
+    set_page_key(own, 0);
+    m.nav(NAV_UP);
+    CHECK(m.view(true).hub[1].name == c.title && m.view(true).hub[1].key.empty());
+    m.nav(NAV_KEY);
+    CHECK(m.waiting() && m.view(true).waiting && m.view(true).hub[1].waiting && !m.view(true).hub[0].waiting);
+    CHECK(m.view(true).hub[1].key == str(S_PRESS_KEY) && m.view(true).hub[1].desc == str(S_KEY_ASK));
+    CHECK(draw(m, 1920, 1080, (dir + L"hub_waiting.png").c_str()));
+    m.nav(NAV_DOWN);                                    // (not now)
+    m.key(VK_F6);
+    CHECK(!m.waiting() && m.screen() == SCREEN_HUB && m.view(true).sel == 1 && page_key(c) == VK_F6 && page_key(a) == 0);
+    CHECK(m.view(true).hub[1].key == L"F6" && m.view(true).hub[1].desc == c.desc && m.view(true).hub[1].warn.empty());
+    m.nav(NAV_KEY);
+    m.key(VK_ESCAPE);                                   // as it was
+    CHECK(!m.waiting() && m.screen() == SCREEN_HUB && page_key(c) == VK_F6);
+    m.nav(NAV_KEY);
+    m.click({});
+    CHECK(!m.waiting() && page_key(c) == VK_F6);
+    m.nav(NAV_KEY);
+    m.nav(NAV_UNKEY);                                   // (not while a key is awaited: there Delete is one like the others)
+    CHECK(m.waiting() && page_key(c) == VK_F6);
+    m.key(VK_DELETE);
+    CHECK(page_key(c) == VK_DELETE && m.view(true).hub[1].bound);
+    m.nav(NAV_UNKEY);
+    CHECK(page_key(c) == 0 && m.view(true).hub[1].key.empty() && !m.view(true).hub[1].bound && m.screen() == SCREEN_HUB);
+    m.nav(NAV_UNKEY);                                   // (there is none)
+    CHECK(page_key(c) == 0 && m.view(true).sel == 1);
+    m.nav(NAV_KEY);
+    m.key(VK_F11);                                      // the menu's: it is said
+    CHECK(!m.view(true).hub[1].warn.empty());
+    CHECK(draw(m, 1920, 1080, (dir + L"hub_clash.png").c_str()));
+    m.nav(NAV_KEY);
+    m.key(VK_F6);
+    m.nav(NAV_ENTER);
+    CHECK(m.view(true).title == c.title && !m.view(true).direct && m.view(true).rows.size() == 1);   // (nothing of it on the page)
+    m.nav(NAV_KEY);
+    CHECK(!m.waiting());
+    m.nav(NAV_BACK);
+    set_page_key(a, VK_NEXT);
+    CHECK(draw(m, 1920, 1080, (dir + L"hub_keys.png").c_str()));
+    m.open_by_key(VK_NEXT);                             // from the list: back to the list
+    CHECK(m.view(true).title == a.title && !m.view(true).direct);
+    m.nav(NAV_BACK);
+    CHECK(m.screen() == SCREEN_HUB && m.view(true).sel == 0);
+    m.nav(NAV_BACK);
+    m.open_by_key(VK_F6);                               // from the game: back to the game
+    CHECK(m.view(true).title == c.title && m.view(true).direct && m.view(true).sel == 0);
+    CHECK(draw(m, 1920, 1080, (dir + L"direct.png").c_str()) && click(m, HIT_NAV, NAV_BACK, PART_ROW) && m.screen() == SCREEN_NONE);
+    m.open_by_key(VK_F6);
+    m.open_by_key(VK_NEXT);                             // another page's
+    CHECK(m.view(true).title == a.title && m.view(true).direct);
+    m.open_by_key(VK_NEXT);                             // its own
+    CHECK(m.screen() == SCREEN_NONE);
+    set_page_key(a, VK_F6);                             // two with the same: the first one opens, any of them closes, and it is said
+    m.open_by_key(VK_F6);
+    CHECK(m.view(true).title == a.title);
+    m.nav(NAV_MENU);
+    m.nav(NAV_MENU);
+    CHECK(!m.view(true).hub[0].warn.empty() && m.view(true).hub[1].warn.empty());   // (of the one selected)
+    m.nav(NAV_DOWN);
+    CHECK(!m.view(true).hub[1].warn.empty());
+    m.nav(NAV_ENTER);
+    CHECK(m.view(true).title == c.title);
+    m.open_by_key(VK_F6);
+    CHECK(m.screen() == SCREEN_NONE);
+    save_all();
+    CHECK(ini_get(c.ini, "settings", "page-key") == "F6");
+    c.key = 0;                                          // the next start reads it again
+    load_page_key(c);
+    CHECK(page_key(c) == VK_F6);
+    set_page_key(c, 0);
+    save_all();
+    CHECK(ini_get(c.ini, "settings", "page-key") == "none");
+    set_page_key(c, VK_F6);
+    m.nav(NAV_MENU);
+    m.nav(NAV_DOWN);
+    if (m.view(true).sel != 1) m.nav(NAV_UP);
+    m.nav(NAV_KEY);                                     // it crashes while its key is awaited
+    CHECK(m.waiting());
+    c.state = MOD_FAILED;
+    CHECK(page_key(c) == 0 && !m.view(true).waiting && !m.waiting());
+    m.close();
+
     std::vector<uint32_t> p(32 * 32);
     CHECK(render_pointer(p.data(), 32) && p[33 * 2] != 0);
     return finish();

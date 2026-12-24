@@ -186,8 +186,16 @@ int main() {
 
     tap('M');
     CHECK(!views::screen_open() && soon([] { return !big_visible(); }) && g_closed == 1 && soon(hud_visible));
+    // A key with Ctrl: without it, it does not close the screen.
+    CHECK(set_value(m, "key", 'M' | TRML_CTRL) && views::show(m, "big", true) && soon(big_visible) && soon([] { return g_opened == 2; }));
+    tap('M');
+    CHECK(views::screen_open());
+    g_keys[VK_CONTROL] = static_cast<SHORT>(0x8000);
+    tap('M');
+    g_keys[VK_CONTROL] = 0;
+    CHECK(!views::screen_open() && soon([] { return !big_visible() && g_closed == 2; }) && set_value(m, "key", 'M'));
     // Every other way to close it.
-    int n = 1;
+    int n = 2;
     auto reopen = [&] {
         CHECK(views::show(m, "big", true) && views::screen_open() && soon(big_visible));
         return soon([&] { return g_opened == n + 1; });

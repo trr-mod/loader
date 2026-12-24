@@ -9,10 +9,14 @@
 namespace trml {
 
 enum Screen { SCREEN_NONE, SCREEN_HUB, SCREEN_PAGE };
-enum Nav { NAV_UP, NAV_DOWN, NAV_LEFT, NAV_RIGHT, NAV_ENTER, NAV_BACK, NAV_DEFAULTS, NAV_MENU, NAV_RAISE, NAV_LOWER };
+enum Nav { NAV_UP, NAV_DOWN, NAV_LEFT, NAV_RIGHT, NAV_ENTER, NAV_BACK, NAV_DEFAULTS, NAV_MENU, NAV_RAISE, NAV_LOWER, NAV_KEY, NAV_UNKEY };
 
 struct HubItem {
     std::wstring name, desc, status;
+    std::wstring key;          // that opens it, shown beside the name (empty: none)
+    std::wstring warn;         // in red instead of desc
+    bool bound = false;        // it has a key
+    bool waiting = false;      // for that key to be pressed
     int accent = TRML_GOLD;
     bool gap = false;          // a line before it
     bool operator==(const HubItem&) const = default;
@@ -38,6 +42,7 @@ struct View {
     int anchor = 0;            // the row a long list scrolls to show
     std::wstring desc, warn;   // of the selected row; warn: in red after it
     bool waiting = false;
+    bool direct = false;       // a page opened by its own key: Esc closes it
     bool operator==(const View&) const = default;
 };
 
@@ -55,6 +60,7 @@ public:
     void nav(Nav n);
     void key(int vk);                              // while waiting(): the key pressed
     void close();
+    void open_by_key(int vk);                      // a page's own key: opens it, or closes it when it is the one open
     void hover(const Hit& h);
     void click(const Hit& h);
     void drag(int row, float frac);
@@ -75,6 +81,7 @@ private:
     Screen screen_ = SCREEN_NONE;
     int hub_sel_ = 0, page_ = 0, sel_ = 0, anchor_ = 0;
     bool waiting_ = false;
+    bool direct_ = false;                          // opened by its key, not from the hub: back closes the menu
 };
 
 }  // namespace trml

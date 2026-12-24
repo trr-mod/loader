@@ -1,5 +1,6 @@
 #include "keys.h"
 
+#include <algorithm>
 #include <vector>
 
 #include "input.h"
@@ -7,10 +8,25 @@
 
 namespace trml {
 
+namespace {
+
+// How exactly a key of a mod has to be meant by this press (key_rank): as well as the best one, and better than the menu's.
+int needed(int vk, int held, int menu_key) {
+    Hold h(model_lock());
+    int menus = -1;
+    if (menu_key) {
+        menus = key_rank(menu_key, vk, held);
+        for (const TrmlMod& m : mods()) menus = std::max(menus, key_rank(page_key(m), vk, held));
+    }
+    return std::max({0, best_rank(vk, held, menu_key != 0), menus + 1});
+}
+
+}  // namespace
+
 void keys_tick(bool usable, int menu_key) {
     static bool down[256], was_usable = false;
     static ULONGLONG last = 0;
-    struct Bound { TrmlMod* mod; int row, vk; };
+    struct Bound { TrmlMod* mod; int row, key; };
     static std::vector<Bound> bound;
     bound.clear();
     {
@@ -25,16 +41,22 @@ void keys_tick(bool usable, int menu_key) {
     const bool fresh = usable && was_usable && now - last < 300;
     last = now;
     was_usable = usable;
-    bool asked[256] = {}, pressed[256] = {};
+    struct Asked { bool yes, pressed; int held, need; } asked[256] = {};
     for (const Bound& b : bound) {
-        if (!asked[b.vk]) {            // (two mods may have the same key)
-            asked[b.vk] = true;
-            const SHORT s = input().key(b.vk);
+        const int vk = b.key & 255;
+        Asked& a = asked[vk];
+        if (!a.yes) {                  // (two mods may have the same key)
+            a.yes = true;
+            const SHORT s = input().key(vk);
             const bool is = (s & 0x8000) != 0;
-            pressed[b.vk] = (is && !down[b.vk]) || (!is && (s & 1));   // (bit 0: pressed and let go between two frames)
-            down[b.vk] = is;
+            a.pressed = fresh && ((is && !down[vk]) || (!is && (s & 1)));   // (bit 0: pressed and let go between two frames)
+            down[vk] = is;
+            if (a.pressed) {
+                a.held = held_now();
+                a.need = needed(vk, a.held, menu_key);
+            }
         }
-        if (pressed[b.vk] && fresh && b.vk != menu_key) press(*b.mod, b.row);
+        if (a.pressed && key_rank(b.key, vk, a.held) >= a.need) press(*b.mod, b.row);
     }
 }
 

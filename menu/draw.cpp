@@ -387,6 +387,13 @@ HubLayout hub_layout(const View& v) {
     return l;
 }
 
+// What can be done with the key of the selected page.
+enum HubKeys { KEYS_SET, KEYS_REMOVE, KEYS_WAITING };
+HubKeys hub_keys(const View& v) {
+    if (v.waiting) return KEYS_WAITING;
+    return v.sel >= 0 && v.sel < static_cast<int>(v.hub.size()) && v.hub[v.sel].bound ? KEYS_REMOVE : KEYS_SET;
+}
+
 void hub_bg(const Ctx& c, const View& v) {
     const HubLayout l = hub_layout(v);
     const Accent ac = g_theme.own;
@@ -409,14 +416,20 @@ void hub_bg(const Ctx& c, const View& v) {
     for (int i = l.first + 1; i < l.last; ++i)
         if (v.hub[i].gap) fill(c, RectF(c.X(x0), c.Y(l.y[i] - kHubGap / 2 - 1), c.L(x1 - x0), c.L(1)), with_alpha(ac.base, 45));
     fill(c, RectF(c.X(x0), c.Y(l.end + 12), c.L(x1 - x0), c.L(1)), with_alpha(ac.base, 51));
-    const float to = keyline(c, {{L"\u2191\u2193", str(S_SELECT), -1}, {L"Enter", str(S_OPEN), NAV_ENTER}}, c.X(x0), c.Y(l.end + 30), false, ac, 19);
-    if (keyline(c, {{L"Esc", str(S_CLOSE), NAV_BACK}}, c.X(x1), c.Y(l.end + 30), true, ac, 19) < to + c.L(12)) cut(L"keys line", v.title);
+    std::vector<KeyHint> keys = {{L"\u2191\u2193", str(S_SELECT), -1}, {L"Enter", str(S_OPEN), NAV_ENTER}};
+    const HubKeys can = hub_keys(v);
+    if (can == KEYS_WAITING) keys.clear();   // (only the key, or Esc)
+    else keys.push_back({L"Shift", str(S_KEY), -1});
+    if (can == KEYS_REMOVE) keys.push_back({str(S_DELETE).c_str(), str(S_REMOVE), -1});
+    const float to = keys.empty() ? c.X(x0) : keyline(c, keys, c.X(x0), c.Y(l.end + 30), false, ac, 19);
+    if (keyline(c, {{L"Esc", str(can == KEYS_WAITING ? S_CANCEL : S_CLOSE), NAV_BACK}}, c.X(x1), c.Y(l.end + 30), true, ac, 19) < to + c.L(12)) cut(L"keys line", v.title);
 }
 
 void hub_fg(const Ctx& c, const View& v) {
     const HubLayout l = hub_layout(v);
     Font name(g_disp, c.L(34), FontStyleRegular, UnitPixel);
     Font desc(g_body, c.L(19), FontStyleRegular, UnitPixel);
+    Font badge(g_body, c.L(15), FontStyleRegular, UnitPixel);
     Font chevron(g_disp, c.L(40), FontStyleRegular, UnitPixel);
     Font arrow(g_body, c.L(15), FontStyleRegular, UnitPixel);
     const float x0 = kHubX + 40, x1 = kHubX + kHubW - 40;
@@ -441,10 +454,17 @@ void hub_fg(const Ctx& c, const View& v) {
         text(c, L"\u203A", chevron, sel ? a.hi : g_theme.faint, c.X(x1 - 22), c.Y(y + 14), 2);
         const float sw = r.status.empty() ? 0 : text_w(c, r.status.c_str(), desc) + c.L(20);
         if (sw > 0) text(c, r.status.c_str(), desc, sel ? a.hi : g_theme.muted, c.X(x1 - 58), c.Y(y + 22), 2);
-        const std::wstring n = fit(c, r.name.c_str(), name, c.X(x1 - 58) - sw - tx, false);
-        text(c, n.c_str(), name, sel ? g_theme.bright : g_theme.row, tx, c.Y(y + 12));
-        const std::wstring d = fit(c, r.desc.c_str(), desc, c.L(x1 - x0 - 28 - 70), false);
-        text(c, d.c_str(), desc, sel ? g_theme.row : g_theme.muted, tx, c.Y(y + 54));
+        const float kw = r.key.empty() ? 0 : std::max(c.L(24), text_w(c, r.key.c_str(), badge) + c.L(14));
+        const std::wstring n = fit(c, r.name.c_str(), name, c.X(x1 - 58) - sw - tx - (kw > 0 ? kw + c.L(16) : 0), false);
+        const float end = text(c, n.c_str(), name, sel ? g_theme.bright : g_theme.row, tx, c.Y(y + 12));
+        if (kw > 0) {   // the key that opens it, in a small frame
+            const RectF kb(end + c.L(16), c.Y(y + 24), kw, c.L(24));
+            if (r.waiting) fill(c, kb, with_alpha(a.base, 150));
+            frame(c, kb, r.waiting ? a.hi : sel ? a.base : with_alpha(a.base, 110), c.L(1));
+            text(c, r.key.c_str(), badge, r.waiting ? g_theme.bright : sel ? a.hi : with_alpha(a.base, 210), kb.X + kw / 2, kb.Y + c.L(1), 1);
+        }
+        const std::wstring d = fit(c, (r.warn.empty() ? r.desc : r.warn).c_str(), desc, c.L(x1 - x0 - 28 - 70), false);
+        text(c, d.c_str(), desc, !r.warn.empty() ? kAlarm : sel ? g_theme.row : g_theme.muted, tx, c.Y(y + 54));
     }
 }
 
@@ -505,7 +525,7 @@ void page_bg(const Ctx& c, const View& v) {
     const float foot = c.Y(l.end + kFoot + 12);
     const KeyHint third = movable(v) ? KeyHint{L"Shift \u2191\u2193", str(S_MOVE), -1} : KeyHint{L"R", str(S_DEFAULTS), NAV_DEFAULTS};
     const float to = keyline(c, {{L"\u2191\u2193", str(S_SELECT), -1}, {L"\u2190\u2192", str(S_CHANGE), -1}, third}, x0, foot, false, ac, 17);
-    if (keyline(c, {{L"Esc", str(S_BACK), NAV_BACK}}, x0 + w, foot, true, ac, 17) < to + c.L(12)) cut(L"keys line", third.what);
+    if (keyline(c, {{L"Esc", str(v.direct ? S_CLOSE : S_BACK), NAV_BACK}}, x0 + w, foot, true, ac, 17) < to + c.L(12)) cut(L"keys line", third.what);
 }
 
 void page_fg(const Ctx& c, const View& v) {
@@ -629,10 +649,10 @@ Ctx make_ctx(Graphics* g, int w, int h) {
 
 std::wstring layer_key(const View& v) {
     std::wstring k = std::to_wstring(v.screen) + L"g" + std::to_wstring(v.game) + (v.in_level ? L"l" : L"t") + std::to_wstring(v.accent) + L"|" + v.title +
-                     L"|" + v.sub + L"|" + std::to_wstring(v.lang) + (movable(v) ? L"m" : L"");
+                     L"|" + v.sub + L"|" + std::to_wstring(v.lang) + (movable(v) ? L"m" : L"") + (v.direct ? L"d" : L"");
     if (v.screen == SCREEN_HUB) {
         const HubLayout l = hub_layout(v);
-        k += std::to_wstring(v.hub.size()) + L"," + std::to_wstring(l.first);
+        k += std::to_wstring(v.hub.size()) + L"," + std::to_wstring(l.first) + L"k" + std::to_wstring(hub_keys(v));
     } else {
         for (const RowView& r : v.rows) k += r.kind == TRML_HEADING ? L'h' : L'r';
     }

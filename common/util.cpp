@@ -3,6 +3,9 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
+
+#include "../sdk/trml.h"
 
 namespace trml {
 
@@ -25,6 +28,7 @@ const KeyName kKeys[] = {
     {VK_SCROLL, "ScrollLock"}, {VK_LSHIFT, "LShift"},  {VK_RSHIFT, "RShift"},     {VK_LCONTROL, "LCtrl"},
     {VK_RCONTROL, "RCtrl"},  {VK_LMENU, "LAlt"},       {VK_RMENU, "RAlt"},
 };
+constexpr int kHeld = TRML_CTRL | TRML_SHIFT | TRML_ALT;
 }  // namespace
 
 void log_open(const std::wstring& path) {
@@ -90,8 +94,24 @@ bool ini_set(const std::wstring& file, const char* section, const char* key, con
     return WritePrivateProfileStringW(wide(section).c_str(), wide(key).c_str(), wide(value.c_str()).c_str(), file.c_str()) != 0;
 }
 
-std::string key_id(int vk) {
-    if (vk <= 0 || vk > 255) return "";
+int key_valid(int key) {
+    const int vk = key & 255;
+    if (key <= 0 || !vk) return 0;
+    const bool alone = (vk >= VK_SHIFT && vk <= VK_MENU) || (vk >= VK_LSHIFT && vk <= VK_RMENU);
+    return alone ? vk : key & (255 | kHeld);
+}
+
+int key_rank(int key, int vk, int held) {
+    const int with = key & kHeld;
+    if (key <= 0 || (key & 255) != vk || (with & ~held)) return -1;
+    return ((with & TRML_CTRL) != 0) + ((with & TRML_SHIFT) != 0) + ((with & TRML_ALT) != 0);
+}
+
+std::string key_id(int key) {
+    const int vk = key & 255;
+    if (key <= 0 || !vk) return "";
+    if (key & kHeld)
+        return std::string(key & TRML_CTRL ? "Ctrl+" : "") + (key & TRML_SHIFT ? "Shift+" : "") + (key & TRML_ALT ? "Alt+" : "") + key_id(vk);
     if ((vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9')) return std::string(1, static_cast<char>(vk));
     if (vk >= VK_F1 && vk <= VK_F24) return "F" + std::to_string(vk - VK_F1 + 1);
     for (const KeyName& k : kKeys)
@@ -102,8 +122,13 @@ std::string key_id(int vk) {
 }
 
 // Keys without a name of their own (punctuation) show the character the player's keyboard has there.
-std::wstring key_name(int vk) {
-    const std::string id = key_id(vk);
+std::wstring key_name(int key) {
+    const int vk = key & 255;
+    if (key > 0 && (key & kHeld)) {
+        const std::string id = key_id(key);
+        return wide(id.substr(0, id.size() - key_id(vk).size()).c_str()) + key_name(vk);
+    }
+    const std::string id = key_id(key);
     if (id.rfind("0x", 0) == 0) {
         const UINT ch = MapVirtualKeyW(static_cast<UINT>(vk), MAPVK_VK_TO_CHAR) & 0xFFFF;
         if (ch > 32) return std::wstring(1, static_cast<wchar_t>(ch));
@@ -113,6 +138,12 @@ std::wstring key_name(int vk) {
 
 int key_parse(const std::string& s) {
     if (s.empty() || _stricmp(s.c_str(), "none") == 0) return 0;
+    static const struct { const char* name; int held; } with[] = {{"Ctrl+", TRML_CTRL}, {"Shift+", TRML_SHIFT}, {"Alt+", TRML_ALT}};
+    for (const auto& w : with)
+        if (_strnicmp(s.c_str(), w.name, strlen(w.name)) == 0) {
+            const int rest = key_parse(s.substr(strlen(w.name)));
+            return rest > 0 ? key_valid(rest | w.held) : -1;
+        }
     if (s.size() > 2 && s[0] == '0' && (s[1] == 'x' || s[1] == 'X')) {
         const long v = strtol(s.c_str(), nullptr, 16);
         return v > 0 && v < 256 ? static_cast<int>(v) : -1;

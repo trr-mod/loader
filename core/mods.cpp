@@ -201,6 +201,7 @@ void own_settings() {
     add(r);
     // A menu nobody can open would be no use.
     if (value_of(me, "menu_key") == 0) set_value(me, "menu_key", VK_F11);
+    load_page_key(me, VK_F11 | TRML_SHIFT);
 }
 
 }  // namespace
@@ -273,6 +274,7 @@ bool start_mods(const TrmlBoot& boot) {
         }
         m.state = MOD_LOADED;
         log("mod '%s' %s (%s): running, %zu rows", m.id.c_str(), utf8(m.version).c_str(), utf8(m.file).c_str(), m.rows.size());
+        load_page_key(m);
     }
     files_add_rows();
     views::start();

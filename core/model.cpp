@@ -21,17 +21,19 @@ struct Event {
 };
 std::vector<Event> g_events;   // behind the model lock
 
+constexpr char PAGE_KEY[] = "page-key";   // in the mod's settings file (not an id a mod could give a row)
+
 std::string number(double v) {
     char b[40];
     snprintf(b, sizeof b, "%.10g", v);
     return b;
 }
 
-std::string stored(const Row& r) {
-    if (r.kind != TRML_KEY) return number(r.value);
-    const std::string k = key_id(static_cast<int>(r.value));
+std::string stored_key(int vk) {
+    const std::string k = key_id(vk);
     return k.empty() ? "none" : k;
 }
+std::string stored(const Row& r) { return r.kind == TRML_KEY ? stored_key(static_cast<int>(r.value)) : number(r.value); }
 
 bool has_value(int kind) { return kind == TRML_TOGGLE || kind == TRML_CHOICE || kind == TRML_SLIDER || kind == TRML_KEY; }
 
@@ -101,7 +103,7 @@ double normalise(const Row& r, double v) {
     switch (r.kind) {
         case TRML_TOGGLE: return v != 0 ? 1 : 0;
         case TRML_CHOICE: return std::clamp(std::round(v), 0.0, static_cast<double>(r.options.size()) - 1);
-        case TRML_KEY: return std::clamp(std::round(v), 0.0, 255.0);
+        case TRML_KEY: return key_valid(static_cast<int>(std::clamp(std::round(v), 0.0, 2047.0)));
         case TRML_SLIDER: {
             v = std::clamp(v, r.lo, r.hi);
             const double n = r.lo + std::round((v - r.lo) / r.step) * r.step;
@@ -157,6 +159,34 @@ bool add_row(TrmlMod& m, const TrmlRow& in, std::string* why) {
     Hold h(model_lock());
     m.rows.push_back(std::move(r));
     return true;
+}
+
+void load_page_key(TrmlMod& m, int def) {
+    if (m.rows.empty()) return;          // (no page)
+    const std::string s = ini_get(m.ini, "settings", PAGE_KEY);
+    const int key = s.empty() ? def : key_parse(s);   // ("none": the player took it away)
+    if (key < 0) log("%s: setting %s = '%s' is not understood; the default is used", m.id.c_str(), PAGE_KEY, s.c_str());
+    Hold h(model_lock());
+    m.key = m.key_saved = key < 0 ? def : key;
+}
+
+int page_key(const TrmlMod& m) { return m.state == MOD_LOADED ? m.key : 0; }
+
+void set_page_key(TrmlMod& m, int key) {
+    Hold h(model_lock());
+    m.key = key_valid(key);
+}
+
+int best_rank(int vk, int held, bool menu) {
+    int best = -1;
+    for (const TrmlMod& m : mods()) {
+        if (m.state != MOD_LOADED) continue;
+        if (menu) best = std::max(best, key_rank(m.key, vk, held));
+        if (&m == &mods()[0] && !menu) continue;
+        for (const Row& r : m.rows)
+            if (r.kind == TRML_KEY) best = std::max(best, key_rank(static_cast<int>(r.value), vk, held));
+    }
+    return best;
 }
 
 double value_of(TrmlMod& m, const char* id) {
@@ -262,12 +292,17 @@ void save_all() {
     std::vector<Item> todo;
     {
         Hold h(model_lock());
-        for (TrmlMod& m : mods())
+        for (TrmlMod& m : mods()) {
+            if (m.ini.empty()) continue;
             for (Row& r : m.rows) {
-                if (r.session || !has_value(r.kind) || r.value == r.saved || m.ini.empty()) continue;
+                if (r.session || !has_value(r.kind) || r.value == r.saved) continue;
                 todo.push_back({m.ini, r.id, stored(r)});
                 r.saved = r.value;
             }
+            if (m.key == m.key_saved) continue;
+            todo.push_back({m.ini, PAGE_KEY, stored_key(m.key)});
+            m.key_saved = m.key;
+        }
     }
     for (const Item& t : todo)
         if (!ini_set(t.ini, "settings", t.id.c_str(), t.value))
@@ -299,13 +334,15 @@ std::wstring value_text(const TrmlMod& m, const Row& r) {
 }
 
 std::wstring key_user(const TrmlMod& m, int row) {
-    const double vk = m.rows[row].value;
-    if (m.rows[row].kind != TRML_KEY || vk <= 0) return {};
+    if (row >= 0 && m.rows[row].kind != TRML_KEY) return {};
+    const double vk = row < 0 ? page_key(m) : m.rows[row].value;
+    if (vk <= 0) return {};
     for (const TrmlMod& o : mods()) {
         if (o.state != MOD_LOADED) continue;
         for (size_t i = 0; i < o.rows.size(); ++i)
             if (o.rows[i].kind == TRML_KEY && o.rows[i].value == vk && !(&o == &m && static_cast<int>(i) == row))
                 return say(o, o.title) + L" \u203A " + say(o, o.rows[i].label);
+        if (o.key == vk && !(&o == &m && row < 0)) return say(o, o.title) + L" \u203A " + str(S_PAGE_KEY);
     }
     return {};
 }

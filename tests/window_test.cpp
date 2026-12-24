@@ -139,6 +139,7 @@ int main() {
     const char* no = "";
     CHECK(views::add(a, v, &no));
 
+    g_keys[VK_END] = static_cast<SHORT>(0x8000);        // some keyboards have a key that is always held: it must not matter
     input() = {key, pad, false};
     views::start();
     window::start();
@@ -246,6 +247,169 @@ int main() {
     CHECK(!gap);
     tap(VK_F11);
     CHECK(!window::open());
+    // Shift in the list asks for the page's key at once; Esc takes that back, and so does Shift+Tab (Steam's); Delete in the list
+    // removes the key.
+    const auto key_now = [&] { Hold h(model_lock()); return page_key(a); };
+    tap(VK_F11);
+    tap(VK_UP);                                         // (from the loader's page, the last one, to A)
+    const auto shift = [](SHORT v) { g_keys[VK_SHIFT] = g_keys[VK_LSHIFT] = v; ticks(); };
+    const SHORT held = static_cast<SHORT>(0x8000);
+    shift(held);
+    tap(VK_TAB);
+    shift(0);
+    tap(VK_F7);
+    CHECK(window::open() && key_now() == 0);
+    shift(held);
+    shift(0);
+    tap(VK_ESCAPE);                                     // only this, not the menu
+    tap(VK_F7);
+    CHECK(window::open() && key_now() == 0);
+    shift(held);
+    shift(0);
+    shift(held);                                        // (once more: it still waits)
+    shift(0);
+    tap(VK_F7);
+    CHECK(window::open() && key_now() == VK_F7);        // (and the page is not opened by it at once)
+    tap(VK_DELETE);
+    CHECK(window::open() && key_now() == 0);
+    shift(held);
+    tap(VK_F8);                                         // with Shift still held
+    shift(0);
+    CHECK(window::open() && key_now() == VK_F8);
+    g_keys[VK_SHIFT] = g_keys[VK_LSHIFT] = 1;           // pressed and let go between two ticks
+    ticks();
+    tap(VK_F7);
+    CHECK(window::open() && key_now() == VK_F7);
+    tap(VK_ESCAPE);
+    CHECK(!window::open() && soon([&] { return ini_get(a.ini, "settings", "page-key") == "F7"; }));
+    shift(held);                                        // in the game they are the game's
+    shift(0);
+    tap('J');
+    tap(VK_DELETE);
+    CHECK(!window::open() && key_now() == VK_F7);
+
+    // Keys with others held: Ctrl+L is not L, and one alone counts when it is let go. In the list the Shift that asks is not part of
+    // it, a second one is; but a key that is set with Shift does what it is set for.
+    const auto with = [&](std::initializer_list<int> keys, int vk) {
+        for (int k : keys) g_keys[k] = held;
+        ticks();
+        if (vk) tap(vk);
+        for (int k : keys) g_keys[k] = 0;
+        ticks();
+    };
+    const auto ask = [&] { shift(held); shift(0); };
+    tap(VK_F11);                                        // on A
+    ask();
+    with({VK_CONTROL, VK_LCONTROL}, 'L');
+    CHECK(window::open() && key_now() == ('L' | TRML_CTRL));
+    ask();
+    with({VK_SHIFT, VK_LSHIFT}, 0);                     // (Shift alone: it still waits)
+    with({VK_SHIFT, VK_LSHIFT, VK_CONTROL, VK_LCONTROL}, VK_F5);
+    CHECK(window::open() && key_now() == (VK_F5 | TRML_CTRL | TRML_SHIFT));
+    ask();
+    with({VK_MENU, VK_LMENU}, VK_TAB);                  // to another program: taken back
+    tap(VK_F7);
+    CHECK(window::open() && key_now() == (VK_F5 | TRML_CTRL | TRML_SHIFT));
+    ask();
+    with({VK_CONTROL, VK_LCONTROL}, 0);
+    CHECK(window::open() && key_now() == VK_LCONTROL);
+    set_page_key(a, 'L' | TRML_CTRL);
+    ticks();
+    tap(VK_ESCAPE);
+    CHECK(!window::open() && soon([&] { return ini_get(a.ini, "settings", "page-key") == "Ctrl+L"; }));
+    tap('L');
+    CHECK(!window::open());
+    with({VK_CONTROL}, 'L');
+    CHECK(window::open());
+    tap(VK_ESCAPE);                                     // (the page: it closes)
+    CHECK(!window::open());
+    set_page_key(own, 'L');                             // the loader's page on L, A's on Ctrl+L
+    ticks();
+    with({VK_CONTROL}, 'L');
+    const double on_now = value_of(a, "on");
+    tap(VK_RETURN);
+    CHECK(value_of(a, "on") != on_now);                 // (A's)
+    tap(VK_ESCAPE);
+    set_page_key(own, 0);
+    set_page_key(a, VK_F6 | TRML_SHIFT);
+    ticks();
+    tap(VK_F11);
+    with({VK_SHIFT, VK_LSHIFT}, VK_F6);                 // from the list: the page, no new key
+    CHECK(window::open() && key_now() == (VK_F6 | TRML_SHIFT));
+    const double on_then = value_of(a, "on");
+    tap(VK_RETURN);
+    CHECK(value_of(a, "on") != on_then);
+    tap(VK_ESCAPE);
+    tap(VK_ESCAPE);
+    CHECK(!window::open());
+    CHECK(set_value(own, "menu_key", 'O' | TRML_CTRL | TRML_ALT));
+    ticks();
+    with({VK_CONTROL}, 'O');
+    CHECK(!window::open());
+    with({VK_CONTROL, VK_MENU}, 'O');
+    CHECK(window::open());
+    with({VK_CONTROL, VK_MENU}, 'O');
+    CHECK(!window::open() && set_value(own, "menu_key", VK_F11));
+    ticks();
+
+    // As at first: F11 the list, Shift+F11 the loader's page, from the game and from the list.
+    set_page_key(own, VK_F11 | TRML_SHIFT);
+    ticks();
+    with({VK_SHIFT, VK_LSHIFT}, VK_F11);
+    CHECK(window::open());
+    tap(VK_ESCAPE);                                     // (a page: closed at once, as opened by its key)
+    CHECK(!window::open());
+    tap(VK_F11);
+    with({VK_SHIFT, VK_LSHIFT}, VK_F11);                // the page, not a key for what is selected
+    CHECK(window::open() && page_key(own) == (VK_F11 | TRML_SHIFT));
+    tap(VK_ESCAPE);                                     // back to the list
+    CHECK(window::open());
+    tap(VK_UP);                                         // (on A again, for what follows)
+    tap(VK_ESCAPE);
+    CHECK(!window::open());
+    set_page_key(own, 0);
+
+    // A page's own key: opens and closes it; Esc closes too. Not over a screen, nor behind another program; in the menu the
+    // keys of the menu come first.
+    set_page_key(a, 'P');
+    ticks();
+    tap('P');
+    CHECK(window::open());
+    const double was_on = value_of(a, "on");
+    tap(VK_RETURN);                                     // (it is the page: its first row)
+    CHECK(value_of(a, "on") != was_on);
+    tap(VK_ESCAPE);
+    CHECK(!window::open());
+    tap('P');
+    CHECK(window::open());
+    tap('P');
+    CHECK(!window::open());
+    tap(VK_F11);
+    tap('P');
+    tap(VK_ESCAPE);                                     // back to the list
+    CHECK(window::open());
+    tap(VK_ESCAPE);
+    CHECK(!window::open());
+    g_focus = false;
+    tap('P');
+    g_focus = true;
+    ticks();
+    CHECK(!window::open());
+    CHECK(views::show(a, "big", true) && soon([] { return views::screen_open(); }));
+    tap('P');
+    CHECK(!window::open() && views::screen_open());
+    CHECK(views::show(a, "big", false) && soon([] { return !views::screen_open(); }));
+    set_page_key(a, VK_DOWN);
+    ticks();
+    tap(VK_DOWN);
+    CHECK(window::open());
+    const double slider = value_of(a, "slider");
+    tap(VK_DOWN);                                       // the next row, not closed
+    tap(VK_LEFT);
+    CHECK(window::open() && value_of(a, "slider") == slider - 1);
+    tap(VK_ESCAPE);
+    CHECK(!window::open());
+    set_page_key(a, 0);
     set_value(own, "pad", 0);
     pad_tap(0xC0);
     CHECK(!window::open());

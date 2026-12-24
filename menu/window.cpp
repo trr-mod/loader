@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <utility>
 
 #include "../core/game.h"
 #include "../core/input.h"
@@ -43,6 +44,66 @@ template <class... Vk> bool any_pressed(Vk... vk) { return (int(pressed(vk)) + .
 bool down(int vk) {
     pressed(vk);
     return g_down[vk];
+}
+
+// What the open menu itself answers to: there a page's key that is one of these does not open the page.
+bool menu_uses(int key) {
+    static const int own[] = {VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_NUMPAD8, VK_NUMPAD2, VK_NUMPAD4, VK_NUMPAD6, VK_RETURN, VK_SPACE,
+                              VK_ESCAPE, VK_BACK, VK_DELETE, 'R', VK_LSHIFT, VK_RSHIFT, VK_LMENU, VK_RMENU};
+    return !(key & (TRML_CTRL | TRML_ALT)) && std::find(std::begin(own), std::end(own), key & 255) != std::end(own);
+}
+
+int held_keys() { return (down(VK_CONTROL) ? TRML_CTRL : 0) | (down(VK_SHIFT) ? TRML_SHIFT : 0) | (down(VK_MENU) ? TRML_ALT : 0); }
+
+// Pressed in this tick, with what is held with it, and no other key that says it more exactly. A mouse button comes from the
+// hook while the menu is open. (lock held)
+bool hit(int key, int button, int held) {
+    const int vk = key & 255;
+    if (!vk || !(int(pressed(vk)) | int(vk == button))) return false;
+    const int rank = key_rank(key, vk, held);
+    return rank >= 0 && rank >= best_rank(vk, held, true);
+}
+
+// The key of a page pressed in this tick, 0 none. All are asked every time (see any_pressed).
+int page_key_pressed(int button, int held) {
+    int got = 0;
+    Hold h(model_lock());
+    for (const TrmlMod& m : mods())
+        if (hit(page_key(m), button, held) && !got) got = page_key(m);
+    return got;
+}
+
+// The key the player chooses, with the Ctrl, Shift and Alt held with it; 0: none yet. Those held since before it was asked for
+// do not count: in the list Shift is what asks. One of them alone counts when it is let go, but for Shift in the list.
+int g_before = 0;                        // those
+int chosen(int button, bool first, bool hub, int held) {
+    static unsigned alone = 0;           // pressed since: a bit for each of VK_LSHIFT..VK_RMENU
+    if (first) {
+        g_before = held;
+        alone = 0;
+    }
+    g_before &= held;
+    int got = button;
+    for (int vk = 3; vk < 256; ++vk) {
+        if (vk >= VK_SHIFT && vk <= VK_MENU) continue;                   // (told apart: left and right)
+        if (vk == VK_CANCEL || (vk >= VK_LWIN && vk <= VK_APPS)) continue;
+        if (!pressed(vk) || first) continue;                             // (the first tick: what was pressed before)
+        if (vk >= VK_LSHIFT && vk <= VK_RMENU) alone |= 1u << (vk - VK_LSHIFT);
+        else if (!got) got = vk;
+    }
+    const int with = held & ~g_before;
+    if (got) {
+        const bool others = (got == VK_TAB && (held & (TRML_SHIFT | TRML_ALT))) ||   // Steam's, Windows's: not meant for us
+                            ((held & TRML_ALT) && (got == VK_F4 || got == VK_RETURN || got == VK_SPACE));
+        return got == VK_ESCAPE || others ? VK_ESCAPE : got | with;
+    }
+    if (!alone || with) return 0;
+    const unsigned let_go = std::exchange(alone, 0);
+    if (let_go == (1u << (VK_LCONTROL - VK_LSHIFT) | 1u << (VK_RMENU - VK_LSHIFT))) return VK_RMENU;   // (Alt Gr says both)
+    if (let_go & (let_go - 1)) return 0;                                 // (several: which one?)
+    int vk = VK_LSHIFT;
+    while (!(let_go >> (vk - VK_LSHIFT) & 1)) ++vk;
+    return hub && vk <= VK_RSHIFT ? 0 : vk;
 }
 
 // Once when pressed, then again and again while held.
@@ -253,14 +314,19 @@ void keyboard_and_pad(bool focused, ULONGLONG now) {
     const bool pad_menu = value_of(own, "pad") != 0 && (pad.buttons & sticks) == sticks && (pad_new & sticks);
     pad_was = pad.buttons;
 
-    const bool menu_key = pressed(std::clamp(static_cast<int>(value_of(own, "menu_key")), 1, 255));
-    const int button = g_mouse.button;
+    const int button = g_mouse.button, held = held_keys(), opens = static_cast<int>(value_of(own, "menu_key"));
+    const int page = page_key_pressed(button, held);
+    bool menu_key;
+    {
+        Hold h(model_lock());
+        menu_key = hit(opens, button, held);
+    }
 
     const bool alt = down(VK_MENU), shift = down(VK_SHIFT);
     const bool any_enter = any_pressed(VK_RETURN, VK_SPACE), any_back = any_pressed(VK_ESCAPE, VK_BACK);
     const bool enter = (any_enter && !alt) || (pad_new & 0x1000);   // (Alt+Enter is the game window's); A
     const bool esc = any_back || (pad_new & 0x2000);                // B
-    const bool defaults = pressed('R');
+    const bool defaults = pressed('R'), shift_new = pressed(VK_SHIFT), del = pressed(VK_DELETE);
     const bool way_new[4] = {any_pressed(VK_UP, VK_NUMPAD8), any_pressed(VK_DOWN, VK_NUMPAD2),
                              any_pressed(VK_LEFT, VK_NUMPAD4), any_pressed(VK_RIGHT, VK_NUMPAD6)};
     const bool way_held[4] = {
@@ -271,24 +337,29 @@ void keyboard_and_pad(bool focused, ULONGLONG now) {
     bool way[4];
     for (int i = 0; i < 4; ++i) way[i] = rep[i].step(way_new[i], way_held[i], now);
 
-    if (g_menu.waiting()) {              // for a key row: any key at all
-        int got = button;
-        for (int vk = 3; vk < 256; ++vk) {
-            if (vk >= VK_SHIFT && vk <= VK_MENU) continue;                   // (told apart: left and right)
-            if (vk == VK_CANCEL || (vk >= VK_LWIN && vk <= VK_APPS)) continue;
-            if (pressed(vk) && was_waiting && !got) got = vk;                // (the first tick: what was pressed before)
-        }
+    const bool hub = g_menu.screen() == SCREEN_HUB;
+    if (g_menu.waiting()) {
+        const int got = chosen(button, !was_waiting, hub, held);
         was_waiting = true;
-        if (!focused || (pad_new & 0x2000)) g_menu.key(VK_ESCAPE);
+        // Shift+F6 opens something, and the Shift of it was taken for the one that asks for a key: it is meant as it is set.
+        const bool meant = hub && (g_before & TRML_SHIFT) && ((menu_key ? opens : page) & TRML_SHIFT);
+        if (!focused || (pad_new & 0x2000) || meant) g_menu.key(VK_ESCAPE);
         else if (got) g_menu.key(got);
         if (g_menu.waiting()) return;
-        was_waiting = false;
-        return;
+        if (!meant) {
+            was_waiting = false;
+            return;
+        }
     }
     was_waiting = false;
     if (!focused) return;
     if (menu_key || pad_menu) {
         g_menu.nav(NAV_MENU);
+        return;
+    }
+    // (Not over a mod's screen: the keys are the screen's. Not in the first tick: it may have been pressed long before.)
+    if (page && g_tick > 1 && (was_open ? !menu_uses(page) : !views::screen_open())) {
+        g_menu.open_by_key(page);
         return;
     }
     if (!was_open) return;
@@ -298,7 +369,9 @@ void keyboard_and_pad(bool focused, ULONGLONG now) {
         if (way[i]) g_menu.nav(ways[i]);
     if (pad_new & 0x0100) g_menu.nav(NAV_RAISE);                    // LB
     if (pad_new & 0x0200) g_menu.nav(NAV_LOWER);                    // RB
-    if (enter) g_menu.nav(NAV_ENTER);
+    if (hub && shift_new) g_menu.nav(NAV_KEY);
+    else if (hub && del) g_menu.nav(NAV_UNKEY);
+    else if (enter) g_menu.nav(NAV_ENTER);
     else if (esc) g_menu.nav(NAV_BACK);
     else if (defaults) g_menu.nav(NAV_DEFAULTS);
 }

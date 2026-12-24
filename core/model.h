@@ -52,6 +52,7 @@ struct TrmlMod {
     int accent = TRML_GOLD;
     std::vector<trml::Row> rows;
     std::wstring ini;          // its settings file
+    int key = 0, key_saved = 0;   // opens its page in the menu, 0 = none (page_key)
     trml::Words words[trml::LANGS];
     TrmlTickFn tick = nullptr;
     void* tick_user = nullptr;
@@ -67,6 +68,12 @@ bool valid_id(const char* s);
 // Adds a row and gives it its saved value. False (and why) when it makes no sense.
 bool add_row(TrmlMod& m, const TrmlRow& in, std::string* why);
 int find_row(const TrmlMod& m, const char* id);       // -1 = none
+void load_page_key(TrmlMod& m, int def = 0);          // the saved one, once the mod has described its rows
+int page_key(const TrmlMod& m);                       // the key that opens its page, 0 = none (lock held)
+void set_page_key(TrmlMod& m, int key);
+// A press of vk with `held`: the highest key_rank among all the keys that are set. With Ctrl+L set for something, L with Ctrl
+// held is only that; else it is still L (Ctrl and Alt are keys of the game). menu: also its own keys. (lock held)
+int best_rank(int vk, int held, bool menu);
 double normalise(const Row& r, double v);             // inside its range, on its steps
 
 double value_of(TrmlMod& m, const char* id);
@@ -86,6 +93,6 @@ void fail(TrmlMod& m, const std::string& why);        // switched off for the re
 void save_all();                                       // writes the values that changed
 void write_missing(TrmlMod& m);                        // the values its file does not have yet, to be edited by hand
 std::wstring value_text(const TrmlMod& m, const Row& r);   // as the menu shows it (the caller holds the lock)
-std::wstring key_user(const TrmlMod& m, int row);     // another row with the same key: "Mod: row", else "" (lock held)
+std::wstring key_user(const TrmlMod& m, int row);     // another row with the same key: "Mod: row", else "" (lock held); row -1: its page's key
 
 }  // namespace trml

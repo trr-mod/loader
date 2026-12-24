@@ -3,6 +3,8 @@
 
 #include <atomic>
 
+#include "../sdk/trml.h"
+
 extern "C" IMAGE_DOS_HEADER __ImageBase;
 
 namespace trml {
@@ -119,6 +121,11 @@ bool start_mouse() {   // the first time it is taken
 Input& input() {
     static Input i = {GetAsyncKeyState, xinput_pad, true};
     return i;
+}
+
+int held_now() {
+    const auto down = [](int vk) { return (input().key(vk) & 0x8000) != 0; };
+    return (down(VK_CONTROL) ? TRML_CTRL : 0) | (down(VK_SHIFT) ? TRML_SHIFT : 0) | (down(VK_MENU) ? TRML_ALT : 0);
 }
 
 void mouse_take(MouseUser who, bool want) {

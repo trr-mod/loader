@@ -43,12 +43,14 @@ enum {                    // TrmlRow.kind, and what its value means
     TRML_TOGGLE = 0,      // 0 off, 1 on
     TRML_CHOICE = 1,      // index into options
     TRML_SLIDER = 2,      // lo..hi in steps of step
-    TRML_KEY = 3,         // a Windows virtual-key code, 0 = none; on_press when it is pressed while playing
+    TRML_KEY = 3,         // a Windows virtual-key code, 0 = none, plus the TRML_CTRL... held with it; on_press when it is
+                          // pressed while playing
     TRML_BUTTON = 4,      // on_press when it is chosen
     TRML_INFO = 5,        // text on the right (unit, then set_text)
     TRML_HEADING = 6      // a heading above the rows after it
 };
 
+enum { TRML_CTRL = 0x100, TRML_SHIFT = 0x200, TRML_ALT = 0x400 };   // in a key's value, from loader 0.12 on
 enum { TRML_SESSION = 1 };                                   // TrmlRow.flags: never saved, starts at its default
 // A page's colour. GOLD is the game's own: gold in Tomb Raider I, green in II, orange on blue in III (trml_theme).
 enum { TRML_GOLD = 0, TRML_MOSS = 1, TRML_CRIMSON = 2 };

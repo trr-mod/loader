@@ -79,6 +79,11 @@ int wmain(int argc, wchar_t** argv) {
     CHECK(cannot.name == L"For another game" && cannot.version == L"3.1" && cannot.author == L"Someone" && cannot.unfit);
     CHECK(mods()[0].rows.back().user == &cannot && !mods()[0].rows.back().enabled && mods()[0].rows[mods()[0].rows.size() - 2].enabled);
 
+    for (const TrmlMod& m : mods()) CHECK(page_key(m) == (&m == &mods()[0] ? VK_F11 | TRML_SHIFT : 0));
+    // Each page with a key of its own, one with a long name: it is beside the name in the list.
+    for (TrmlMod& m : mods())
+        if (!m.rows.empty()) set_page_key(m, VK_SCROLL | (&m == &mods()[0] ? TRML_CTRL : 0));
+
     std::vector<std::wstring> cuts;
     note_cuts(&cuts);
     std::set<std::wstring> seen;
@@ -119,9 +124,19 @@ int wmain(int argc, wchar_t** argv) {
             }
             const int first = m.view(true).sel;
             const bool hub = p < 0;
+            if (hub) {                                  // while a key is awaited
+                m.nav(NAV_KEY);
+                CHECK(m.waiting());
+                cuts.clear();
+                CHECK(render(m.view(true), px.data(), 1024, 768));
+                for (const std::wstring& c : cuts) seen.insert(wide(code) + L", hub, waiting: " + c);
+                save_png(px.data(), 1024, 768, (wide(code) + L"_hub_waiting.png").c_str());
+                m.key(VK_ESCAPE);
+            }
             for (int k = 0;; ++k) {
-                const View v = m.view(true);
+                View v = m.view(true);
                 if (k && v.sel == first) break;
+                v.direct = k == 1;                      // (as opened by its key: "Close", not "Back")
                 CHECK(v.lang == l);
                 for (const auto& s : sizes) {
                     if (k && s.w == 1920) continue;     // (the narrow one is the hard one)

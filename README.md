@@ -4,7 +4,7 @@ Carica più mod in **Tomb Raider I-III Remastered**: basta copiare una DLL nella
 gioco. Le mod fatte con l'SDK hanno anche una pagina nel menu, tutte con la stessa grafica: descrivono soltanto le loro voci,
 al resto pensa il loader.
 
-Versione 0.10.0.
+Versione 0.12.0.
 
 ## Giochi
 
@@ -101,6 +101,20 @@ e il gioco resta quello originale.
 | Indietro | Esc | B |
 | Spostare una mod nell'elenco | Shift + su / giù | LB / RB |
 | Valori predefiniti della pagina | R | |
+| Scegliere il tasto di una pagina, nell'elenco principale | Shift | |
+| Togliere il tasto di una pagina, nell'elenco principale | Canc | |
+
+Ogni pagina può avere un tasto che la apre direttamente; in partenza ce l'ha solo "Loader e mod", Shift+F11. Si sceglie
+dall'elenco principale: Shift sulla voce, poi il tasto (Esc annulla); Canc lo toglie. Il tasto compare accanto al nome, apre la
+pagina durante il gioco o dall'elenco, e la richiude; se la pagina è stata aperta così durante il gioco, anche Esc chiude il menu.
+Se lo usa già qualcos'altro, il menu lo scrive in rosso; tra il menu e una mod vince il menu. Mentre è aperta la schermata di una
+mod, come la mappa, questi tasti non aprono nulla. Ogni gioco ha i suoi, salvati in `mods\<id>.ini` (`page-key`), o in `loader.ini`
+per "Loader e mod".
+
+Un tasto può essere una combinazione con Ctrl, Shift e Alt, come Ctrl+L o Ctrl+Shift+F5: vale per le pagine, per il menu e per i
+tasti delle mod. Tieni premuti quelli e premi l'altro; nell'elenco, dove Shift serve a iniziare, lascialo prima di comporre la
+combinazione. Se L e Ctrl+L sono usati da due cose diverse, Ctrl+L attiva solo la seconda; se c'è solo L, funziona anche mentre tieni
+Ctrl per giocare. Il gioco vede comunque i tasti che premi: se Ctrl è un suo comando, Lara lo esegue.
 
 Funziona anche il mouse. Durante un livello il gioco resta fermo finché il menu è aperto.
 

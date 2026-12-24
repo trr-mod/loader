@@ -56,7 +56,7 @@ std::vector<int> Menu::hub_mods() const {
 
 void Menu::open_hub() {
     screen_ = SCREEN_HUB;
-    waiting_ = false;
+    waiting_ = direct_ = false;
     hub_sel_ = std::clamp(hub_sel_, 0, std::max(0, static_cast<int>(hub_mods().size()) - 1));
 }
 
@@ -69,9 +69,28 @@ void Menu::open_page(int m) {
     anchor_ = 0;
 }
 
+void Menu::open_by_key(int vk) {
+    if (waiting_ || vk <= 0) return;
+    const auto list = hub_mods();
+    size_t i = 0;
+    bool same;                           // the page that is open (asked first: two mods may have the same key)
+    {
+        Hold h(model_lock());
+        same = screen_ == SCREEN_PAGE && page_key(mod()) == vk;
+        while (i < list.size() && page_key(mods()[list[i]]) != vk) ++i;
+    }
+    if (same) {
+        close();
+    } else if (i < list.size()) {
+        if (screen_ == SCREEN_NONE) direct_ = true;
+        hub_sel_ = static_cast<int>(i);
+        open_page(list[i]);
+    }
+}
+
 void Menu::close() {
     screen_ = SCREEN_NONE;
-    waiting_ = false;
+    waiting_ = direct_ = false;
 }
 
 bool Menu::selectable(int i) {
@@ -120,6 +139,10 @@ void Menu::key(int vk) {
     if (!waiting_) return;
     waiting_ = false;
     if (vk == VK_ESCAPE) return;
+    if (screen_ == SCREEN_HUB) {
+        set_page_key(mod(), vk);
+        return;
+    }
     // The menu itself must stay reachable.
     if (vk == VK_DELETE) vk = page_ == 0 ? static_cast<int>(mod().rows[sel_].def) : 0;
     set(sel_, vk);
@@ -140,6 +163,10 @@ void Menu::nav(Nav n) {
         if (n == NAV_UP) hub_sel_ = (hub_sel_ + c - 1) % c;
         else if (n == NAV_DOWN) hub_sel_ = (hub_sel_ + 1) % c;
         else if (n == NAV_ENTER || n == NAV_RIGHT) open_page(list[hub_sel_]);
+        else if (n == NAV_KEY) {
+            page_ = list[hub_sel_];
+            waiting_ = true;
+        } else if (n == NAV_UNKEY) set_page_key(mods()[list[hub_sel_]], 0);
         else if (n == NAV_BACK) close();
     } else if (screen_ == SCREEN_PAGE) {
         switch (n) {
@@ -148,7 +175,10 @@ void Menu::nav(Nav n) {
             case NAV_LEFT: step(-1); break;
             case NAV_RIGHT: step(1); break;
             case NAV_ENTER: step(0); break;
-            case NAV_BACK: open_hub(); break;
+            case NAV_BACK:
+                if (direct_) close();
+                else open_hub();
+                break;
             case NAV_RAISE:
             case NAV_LOWER: {
                 const int dir = n == NAV_RAISE ? -1 : 1;
@@ -226,6 +256,8 @@ View Menu::view(bool in_level) {
     if (screen_ == SCREEN_HUB) {
         const auto list = hub_mods();
         Hold h(model_lock());
+        waiting_ = waiting_ && mod().state == MOD_LOADED;
+        v.waiting = waiting_;
         v.eyebrow = L"TR MOD LOADER";
         v.title = str(S_MODS);
         v.sub = str(S_HUB_SUB);
@@ -237,6 +269,15 @@ View Menu::view(bool in_level) {
             it.desc = i == 0 && restart ? str(S_RESTART) : say(m, m.desc);
             it.accent = m.accent;
             it.gap = i == 0 && list.size() > 1;
+            it.bound = page_key(m) > 0;
+            it.waiting = waiting_ && i == page_;
+            it.key = it.waiting ? str(S_PRESS_KEY) : key_name(page_key(m));
+            if (it.waiting) {
+                it.desc = str(S_KEY_ASK);
+            } else if (static_cast<int>(v.hub.size()) == v.sel) {
+                const std::wstring other = key_user(m, -1);
+                if (!other.empty()) it.warn = after(str(S_KEY_CLASH), other);
+            }
             if (i) {
                 it.status = m.version;
             } else {
@@ -261,6 +302,7 @@ View Menu::view(bool in_level) {
     v.sel = sel_;
     v.anchor = anchor_;
     v.waiting = waiting_;
+    v.direct = direct_;
     for (size_t i = 0; i < m.rows.size(); ++i) {
         const Row& r = m.rows[i];
         RowView rv;
