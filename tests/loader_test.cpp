@@ -123,7 +123,7 @@ static int64_t saves(int64_t) { return 5; }
     }
     CHECK(g_ran == "2+3+1+2+3+1+");
     for (const char* log : {"1\\loader.log", "2\\loader.log", "3\\loader.log"})
-        CHECK(logged("menu: ready, on F11", 5000, log) && logged("running, 11 rows", 0, log));
+        CHECK(logged("menu: ready, on F11", 5000, log) && logged("running, 16 rows", 0, log));
     wchar_t seen[256] = L"";
     GetEnvironmentVariableW(L"TRML_SEEN", seen, 256);
     CHECK(std::wstring(seen) == L"alfa2.dll alfa3.dll alfa1.dll ");
@@ -221,7 +221,7 @@ int main(int argc, char** argv) {
     wchar_t seen[256] = L"";                            // the generic DLLs, in the order they were loaded
     GetEnvironmentVariableW(L"TRML_SEEN", seen, 256);
     const std::wstring order = seen;
-    const char* const rows_runs = "running, 11 rows";
+    const char* const rows_runs = "running, 16 rows";
     const char* const menu_runs = "menu: ready, on F11";
 
     if (mode == "normal") {

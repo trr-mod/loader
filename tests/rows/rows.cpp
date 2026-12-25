@@ -44,6 +44,11 @@ bool mod_init(trml::Mod& mod) {
                  show_presses();
              }});
 
+    mod.subpage("more", "Open the other page", "The other page", {.desc = "A page in the page: Esc goes back to the first one."}, [&] {
+        mod.toggle("inside", "A switch in there", true, {.desc = "Saved like the others."});
+        mod.heading("Only to read");
+        for (const char* id : {"line_1", "line_2"}) mod.info(id, "A line", "1:23");
+    });
     mod.heading("This session only");
     mod.toggle("cheat", "Off again at every start", false,
                {.desc = "Never saved: meant for cheats.",

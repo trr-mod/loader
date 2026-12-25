@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include "../core/files.h"
 #include "../core/lang.h"
@@ -60,13 +61,28 @@ void Menu::open_hub() {
     hub_sel_ = std::clamp(hub_sel_, 0, std::max(0, static_cast<int>(hub_mods().size()) - 1));
 }
 
-void Menu::open_page(int m) {
+void Menu::open_page(int m, int sub) {
     page_ = m;
+    sub_ = sub;
     screen_ = SCREEN_PAGE;
     waiting_ = false;
     sel_ = -1;
     move(1);
     anchor_ = 0;
+}
+
+void Menu::leave_sub() {
+    sel_ = std::exchange(sub_, -1);
+    const auto list = shown();
+    anchor_ = static_cast<int>(std::find(list.begin(), list.end(), sel_) - list.begin());
+}
+
+std::vector<int> Menu::shown() {
+    std::vector<int> v;
+    const auto& rows = mod().rows;
+    for (size_t i = 0; i < rows.size(); ++i)
+        if (rows[i].page == sub_) v.push_back(static_cast<int>(i));
+    return v;
 }
 
 void Menu::open_by_key(int vk) {
@@ -99,13 +115,16 @@ bool Menu::selectable(int i) {
 }
 
 void Menu::move(int dir) {
-    const int n = static_cast<int>(mod().rows.size());
-    int i = sel_;
+    const auto list = shown();
+    const int n = static_cast<int>(list.size());
+    int i = static_cast<int>(std::find(list.begin(), list.end(), sel_) - list.begin());
+    if (i == n) i = dir > 0 ? -1 : 0;    // (none is selected yet)
     for (int k = 0; k < n; ++k) {
         i = (i + dir + n) % n;
-        if (selectable(i)) break;
+        if (selectable(list[i])) break;
     }
-    sel_ = anchor_ = std::max(0, i);
+    anchor_ = std::max(0, i);
+    sel_ = n ? list[anchor_] : -1;
 }
 
 void Menu::set(int row, double v) {
@@ -131,6 +150,7 @@ void Menu::step(int dir) {
         case TRML_SLIDER: set(sel_, r.value + dir * r.step); break;
         case TRML_KEY: if (dir == 0) waiting_ = true; break;
         case TRML_BUTTON: if (dir == 0) press(mod(), sel_); break;
+        case TRML_PAGE: if (dir >= 0) open_page(page_, sel_); break;
         default: break;
     }
 }
@@ -176,7 +196,8 @@ void Menu::nav(Nav n) {
             case NAV_RIGHT: step(1); break;
             case NAV_ENTER: step(0); break;
             case NAV_BACK:
-                if (direct_) close();
+                if (sub_ >= 0) leave_sub();
+                else if (direct_) close();
                 else open_hub();
                 break;
             case NAV_RAISE:
@@ -186,7 +207,7 @@ void Menu::nav(Nav n) {
                 break;
             }
             case NAV_DEFAULTS:
-                for (int i = 0; i < static_cast<int>(mod().rows.size()); ++i)
+                for (const int i : shown())   // (what is on another page of the mod stays)
                     if (!mod().rows[i].keep) set(i, mod().rows[i].def);
                 break;
             default: break;
@@ -197,7 +218,13 @@ void Menu::nav(Nav n) {
 void Menu::hover(const Hit& h) {
     if (waiting_ || h.what != HIT_ITEM) return;
     if (screen_ == SCREEN_HUB) hub_sel_ = h.index;
-    else if (screen_ == SCREEN_PAGE && selectable(h.index)) sel_ = h.index;   // (the list does not scroll under the mouse)
+    else if (const int row = row_at(h.index); selectable(row)) sel_ = row;   // (the list does not scroll under the mouse)
+}
+
+int Menu::row_at(int place) {
+    if (screen_ != SCREEN_PAGE) return -1;
+    const auto list = shown();
+    return place >= 0 && place < static_cast<int>(list.size()) ? list[place] : -1;
 }
 
 void Menu::click(const Hit& h) {
@@ -212,19 +239,20 @@ void Menu::click(const Hit& h) {
     if (h.what != HIT_ITEM) return;
     hover(h);
     if (screen_ == SCREEN_HUB) nav(NAV_ENTER);
-    else if (selectable(h.index)) {
+    else if (const int row = row_at(h.index); selectable(row)) {
         if (h.part == PART_RAISE || h.part == PART_LOWER) {
             nav(h.part == PART_RAISE ? NAV_RAISE : NAV_LOWER);
             return;
         }
-        const int kind = mod().rows[h.index].kind;
+        const int kind = mod().rows[row].kind;
         if (kind == TRML_SLIDER) return;   // drag()
         step(kind == TRML_CHOICE && h.part == PART_LESS ? -1 : 0);
     }
 }
 
-void Menu::drag(int row, float frac) {
-    if (screen_ != SCREEN_PAGE || !selectable(row) || mod().rows[row].kind != TRML_SLIDER) return;
+void Menu::drag(int place, float frac) {
+    const int row = row_at(place);
+    if (!selectable(row) || mod().rows[row].kind != TRML_SLIDER) return;
     const Row& r = mod().rows[row];   // (its range never changes)
     set(row, r.lo + std::clamp(static_cast<double>(frac), 0.0, 1.0) * (r.hi - r.lo));
 }
@@ -232,7 +260,7 @@ void Menu::drag(int row, float frac) {
 void Menu::wheel(int notches) {
     if (waiting_) return;
     if (screen_ == SCREEN_PAGE)
-        anchor_ = std::clamp(anchor_ - 2 * notches, 0, std::max(0, static_cast<int>(mod().rows.size()) - 1));
+        anchor_ = std::clamp(anchor_ - 2 * notches, 0, std::max(0, static_cast<int>(shown().size()) - 1));
     else if (screen_ == SCREEN_HUB)
         for (int i = std::abs(notches); i > 0; --i) nav(notches > 0 ? NAV_UP : NAV_DOWN);
 }
@@ -267,6 +295,7 @@ View Menu::view(bool in_level) {
             HubItem it;
             it.name = say(m, m.title);
             it.desc = i == 0 && restart ? str(S_RESTART) : say(m, m.desc);
+            it.desc.resize(std::min(it.desc.size(), it.desc.find(L'\n')));   // (one line here)
             it.accent = m.accent;
             it.gap = i == 0 && list.size() > 1;
             it.bound = page_key(m) > 0;
@@ -299,12 +328,21 @@ View Menu::view(bool in_level) {
     v.eyebrow = L"TR MOD LOADER";
     v.title = say(m, m.title);
     v.sub = page_ == 0 && restart ? str(S_RESTART) : say(m, m.desc);
-    v.sel = sel_;
+    if (sub_ >= 0) {                     // (above its title: the page Esc goes back to)
+        const Row& r = m.rows[sub_];
+        v.eyebrow = v.title;
+        v.title = say(m, r.unit.empty() ? r.label : r.unit);
+        v.sub = say(m, r.desc);
+    }
+    v.sel = -1;
     v.anchor = anchor_;
     v.waiting = waiting_;
-    v.direct = direct_;
-    for (size_t i = 0; i < m.rows.size(); ++i) {
+    v.direct = direct_ && sub_ < 0;
+    v.plain = page_ != 0;
+    for (const int i : shown()) {
         const Row& r = m.rows[i];
+        if (!r.desc.empty() || r.kind == TRML_KEY) v.plain = false;   // (a key can clash with another)
+        if (i == sel_) v.sel = static_cast<int>(v.rows.size());
         RowView rv;
         rv.kind = r.kind;
         rv.label = say(m, r.label);
@@ -317,7 +355,7 @@ View Menu::view(bool in_level) {
         rv.movable = page_ == 0 && r.user;
         if (r.kind != TRML_HEADING) rv.value = value_text(m, r);
         if (r.kind == TRML_SLIDER) rv.frac = static_cast<float>((r.value - r.lo) / (r.hi - r.lo));
-        if (waiting_ && static_cast<int>(i) == sel_) {
+        if (waiting_ && i == sel_) {
             rv.waiting = true;
             rv.value = str(S_PRESS_KEY);
         }

@@ -126,7 +126,7 @@ bool add_row(TrmlMod& m, const TrmlRow& in, std::string* why) {
         return false;
     };
     if (in.size < sizeof(TrmlRow)) return refuse("its size field is not set");
-    if (in.kind < TRML_TOGGLE || in.kind > TRML_HEADING) return refuse("this loader does not know its kind");
+    if (in.kind < TRML_TOGGLE || in.kind > TRML_PAGE) return refuse("this loader does not know its kind");
     if (!in.label || !*in.label) return refuse("it has no label");
     Row r;
     r.kind = in.kind;
@@ -135,6 +135,11 @@ bool add_row(TrmlMod& m, const TrmlRow& in, std::string* why) {
         if (!valid_id(in.id)) return refuse("its id may only have a-z, 0-9 and _");
         if (find_row(m, in.id) >= 0) return refuse("the mod already has a row with this id");
         r.id = in.id;
+    }
+    if (in.flags & TRML_ON_PAGE) {
+        if (r.kind == TRML_PAGE) return refuse("a page cannot be inside another one");
+        for (r.page = static_cast<int>(m.rows.size()) - 1; r.page >= 0 && m.rows[r.page].kind != TRML_PAGE;) --r.page;
+        if (r.page < 0) return refuse("there is no page before it");
     }
     r.session = (in.flags & TRML_SESSION) != 0;
     r.desc = wide(in.desc);
@@ -215,6 +220,10 @@ bool set_text(TrmlMod& m, const char* id, const char* text) {
 bool set_desc(TrmlMod& m, const char* id, const char* desc) {
     std::wstring w = wide(desc);
     Hold h(model_lock());
+    if (id && !*id) {                                   // the page's own
+        m.desc = std::move(w);
+        return true;
+    }
     const int i = find_row(m, id);
     if (i < 0) return false;
     m.rows[i].desc = std::move(w);

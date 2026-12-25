@@ -64,6 +64,9 @@ inline uint8_t* game_base() { return detail::host->game_base(); }
 inline const char* language() { return detail::host->language(); }
 inline const char* tr(const char* english) { return detail::host->text(detail::self, english); }
 
+// Another text for the page, under its title (the first one is Mod::page's): put together from pieces, as said in trml.h.
+inline void page_desc(const char* t) { detail::host->set_desc(detail::self, "", t); }
+
 // A row's value; reads what the player has set.
 class Value {
 public:
@@ -139,6 +142,16 @@ public:
         r.unit = text;
         return add(r);
     }
+    // A row that opens a page of its own, with the rows that `rows` adds; Esc goes back. o.desc is also the text under its title.
+    template <class F> Value subpage(const char* id, const char* label, const char* title, const Opt& o, F&& rows) {
+        TrmlRow r = base(TRML_PAGE, id, label, 0, o);
+        r.unit = title;
+        const Value v = add(r);
+        on_page_ = TRML_ON_PAGE;
+        rows();
+        on_page_ = 0;
+        return v;
+    }
     // Views: their functions run on the loader's drawing thread, not on the game's (see trml.h).
     void screen(const char* id, const Screen& s) {
         detail::screens.push_back(s);
@@ -175,11 +188,12 @@ public:
     }
 
 private:
-    static TrmlRow base(int kind, const char* id, const char* label, double def, const Opt& o) {
+    uint32_t on_page_ = 0;              // inside subpage
+    TrmlRow base(int kind, const char* id, const char* label, double def, const Opt& o) const {
         TrmlRow r = {};
         r.size = sizeof r;
         r.kind = kind;
-        r.flags = o.session ? TRML_SESSION : 0;
+        r.flags = (o.session ? TRML_SESSION : 0) | on_page_;
         r.id = id;
         r.label = label;
         r.desc = o.desc;

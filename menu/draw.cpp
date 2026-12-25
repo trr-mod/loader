@@ -173,15 +173,14 @@ float spaced(const Ctx& c, const wchar_t* s, const Font& f, const Color& col, fl
     return x;
 }
 
-// Word-wrapped paragraph; returns the y below its last line. Japanese and Chinese may go on in the next line after any
-// letter, but not before a full stop, a comma or a closing bracket.
-float wrap(const Ctx& c, const wchar_t* s, const Font& f, const Color& col, float x, float y, float maxw, float lineh) {
+// The lines of a word-wrapped paragraph. Japanese and Chinese may go on in the next line after any letter, but not before a
+// full stop, a comma or a closing bracket.
+std::vector<std::wstring> lines_of(const Ctx& c, const wchar_t* s, const Font& f, float maxw) {
+    std::vector<std::wstring> lines;
     std::wstring line, word;
     bool space = false;                  // before the word
     auto flush = [&] {
-        if (line.empty()) return;
-        text(c, line.c_str(), f, col, x, y);
-        y += lineh;
+        if (!line.empty()) lines.push_back(std::move(line));
         line.clear();
     };
     auto end_word = [&] {
@@ -213,6 +212,15 @@ float wrap(const Ctx& c, const wchar_t* s, const Font& f, const Color& col, floa
     }
     end_word();
     flush();
+    return lines;
+}
+
+// Draws them; returns the y below the last one.
+float wrap(const Ctx& c, const wchar_t* s, const Font& f, const Color& col, float x, float y, float maxw, float lineh) {
+    for (const std::wstring& line : lines_of(c, s, f, maxw)) {
+        text(c, line.c_str(), f, col, x, y);
+        y += lineh;
+    }
     return y;
 }
 
@@ -472,42 +480,59 @@ void hub_fg(const Ctx& c, const View& v) {
 // A narrow panel on the left, so the game behind shows what a change does. Rows that do not fit scroll.
 
 constexpr float kPageX = 96, kPageW = 660, kPageTop = 40, kPageIn = 40;
-constexpr float kRowH = 30, kRowsTop = kPageTop + 184, kRowsEnd = 900;
+constexpr float kSubSize = 18, kSubH = 22;    // the page's own text under its title: its letters, each of its lines
+constexpr size_t kSubMost = 4;
+constexpr float kRowH = 30, kRowsTop = kPageTop + 184, kRowsEnd = 900;   // (the top: with one line of that text)
 constexpr float kFoot = 118;    // the description, above the keys line
+constexpr float kFootBare = 14; // without one
 constexpr float kBarX = kPageX + 330, kBarW = 190;
 
 struct PageLayout {
+    std::vector<std::wstring> sub;
     std::vector<float> y;      // of each row
-    float scroll, end;
+    float top, scroll, end;    // the rows: from top to end
+    float foot;                // above the keys line
 };
-PageLayout page_layout(const View& v) {
+bool bare(const View& v) { return v.desc.empty() && v.warn.empty(); }   // nothing to say about the selected row
+PageLayout page_layout(const Ctx& c, const View& v) {
     PageLayout l;
+    l.sub = lines_of(c, v.sub.c_str(), Font(g_body, c.L(kSubSize), FontStyleRegular, UnitPixel), c.L(kPageW - 2 * kPageIn));
+    if (l.sub.size() > kSubMost) {
+        cut(L"too many lines", v.sub);
+        l.sub.resize(kSubMost);
+    }
+    l.top = kRowsTop + kSubH * (l.sub.size() > 1 ? l.sub.size() - 1 : 0);
     const int n = static_cast<int>(v.rows.size());
-    float y = kRowsTop;
+    float y = l.top;
     for (int i = 0; i < n; ++i) {
         if (v.rows[i].kind == TRML_HEADING && i > 0) y += 8;
         l.y.push_back(y);
         y += kRowH;
     }
     l.scroll = 0;
-    if (y > kRowsEnd && n > 1) {
-        l.scroll = std::floor((y - kRowsEnd) * std::clamp(v.anchor, 0, n - 1) / (n - 1));
-        for (float& ry : l.y) ry -= l.scroll;
-        y = kRowsEnd;
-    }
     l.end = y;
+    l.foot = y + (v.plain ? kFootBare : kFoot);
+    if (l.foot > kRowsEnd + kFoot && n > 1) {   // the panel is as large as it can be; the list also takes the place of a description that is not there
+        l.foot = kRowsEnd + kFoot;
+        l.end = bare(v) ? l.foot - kFootBare : kRowsEnd;
+        l.scroll = std::min(std::floor((y - kRowsEnd) * std::clamp(v.anchor, 0, n - 1) / (n - 1)), std::max(0.0f, y - l.end));
+        for (float& ry : l.y) ry -= l.scroll;
+    }
     return l;
 }
-bool row_shown(const PageLayout& l, size_t i) { return l.y[i] >= kRowsTop - 0.5f && l.y[i] + kRowH <= l.end + 0.5f; }
+bool row_shown(const PageLayout& l, size_t i) { return l.y[i] >= l.top - 0.5f && l.y[i] + kRowH <= l.end + 0.5f; }
 
+bool settable(const View& v) {  // some row has a value to change
+    return std::any_of(v.rows.begin(), v.rows.end(), [](const RowView& r) { return r.kind <= TRML_KEY; });
+}
 bool movable(const View& v) {   // the selected row
     return v.sel >= 0 && v.sel < static_cast<int>(v.rows.size()) && v.rows[v.sel].movable;
 }
 
 void page_bg(const Ctx& c, const View& v) {
     const Accent ac = accent_of(v.accent);
-    const PageLayout l = page_layout(v);
-    const RectF panel(c.X(kPageX), c.Y(kPageTop), c.L(kPageW), c.L(l.end + kFoot + 56 - kPageTop));
+    const PageLayout l = page_layout(c, v);
+    const RectF panel(c.X(kPageX), c.Y(kPageTop), c.L(kPageW), c.L(l.foot + 56 - kPageTop));
     shadow(c, panel, 150, 6, c.L(6));
     vgrad(c, panel, with_alpha(g_theme.top, 236), with_alpha(g_theme.bottom, 238));
     frame(c, panel, with_alpha(ac.base, 130), c.L(1));
@@ -515,22 +540,26 @@ void page_bg(const Ctx& c, const View& v) {
     add_hit(panel, HIT_PANEL);
     Font eyebrow(g_disp, c.L(19), FontStyleRegular, UnitPixel);
     Font h1(g_disp, c.L(42), FontStyleRegular, UnitPixel);
-    Font sub(g_body, c.L(18), FontStyleRegular, UnitPixel);
+    Font sub(g_body, c.L(kSubSize), FontStyleRegular, UnitPixel);
     const float x0 = c.X(kPageX + kPageIn), w = c.L(kPageW - 2 * kPageIn);
-    spaced(c, v.eyebrow.c_str(), eyebrow, ac.base, x0, c.Y(kPageTop + 34), c.L(19 * 0.42f));
+    const float gap = c.L(19 * 0.42f);
+    if (spaced(c, v.eyebrow.c_str(), eyebrow, ac.base, x0, c.Y(kPageTop + 34), gap) > x0 + w + gap) cut(L"too long", v.eyebrow);
     text(c, fit(c, v.title.c_str(), h1, w, false).c_str(), h1, g_theme.title, x0, c.Y(kPageTop + 60));
-    text(c, fit(c, v.sub.c_str(), sub, w, false).c_str(), sub, g_theme.muted, x0, c.Y(kPageTop + 124));
-    hrule(c, x0, c.Y(kPageTop + 164), w, ac.base, ac.dim);
+    for (size_t i = 0; i < l.sub.size(); ++i)
+        text(c, fit(c, l.sub[i].c_str(), sub, w, false).c_str(), sub, g_theme.muted, x0, c.Y(kPageTop + 124 + kSubH * i));
+    hrule(c, x0, c.Y(l.top - 20), w, ac.base, ac.dim);
     fill(c, RectF(x0, c.Y(l.end + 10), w, c.L(1)), with_alpha(ac.base, 60));
-    const float foot = c.Y(l.end + kFoot + 12);
+    const float foot = c.Y(l.foot + 12);
     const KeyHint third = movable(v) ? KeyHint{L"Shift \u2191\u2193", str(S_MOVE), -1} : KeyHint{L"R", str(S_DEFAULTS), NAV_DEFAULTS};
-    const float to = keyline(c, {{L"\u2191\u2193", str(S_SELECT), -1}, {L"\u2190\u2192", str(S_CHANGE), -1}, third}, x0, foot, false, ac, 17);
+    std::vector<KeyHint> keys = {{L"\u2191\u2193", str(S_SELECT), -1}};
+    if (settable(v)) keys.insert(keys.end(), {{L"\u2190\u2192", str(S_CHANGE), -1}, third});
+    const float to = keyline(c, keys, x0, foot, false, ac, 17);
     if (keyline(c, {{L"Esc", str(v.direct ? S_CLOSE : S_BACK), NAV_BACK}}, x0 + w, foot, true, ac, 17) < to + c.L(12)) cut(L"keys line", third.what);
 }
 
 void page_fg(const Ctx& c, const View& v) {
     const Accent ac = accent_of(v.accent);
-    const PageLayout l = page_layout(v);
+    const PageLayout l = page_layout(c, v);
     Font label(g_body, c.L(20), FontStyleRegular, UnitPixel);
     Font val(g_body, c.L(18), FontStyleRegular, UnitPixel);
     Font head(g_disp, c.L(17), FontStyleRegular, UnitPixel);
@@ -538,7 +567,7 @@ void page_fg(const Ctx& c, const View& v) {
     const float x0 = kPageX + kPageIn, x1 = kPageX + kPageW - kPageIn;
     const float tx = c.X(x0 + 16), right = x1 - 16;
     const size_t n = v.rows.size();
-    if (l.scroll > 0) text(c, L"\u25B2", arrow, g_theme.faint, c.X(x1 + 24), c.Y(kRowsTop + 4), 2);
+    if (l.scroll > 0) text(c, L"\u25B2", arrow, g_theme.faint, c.X(x1 + 24), c.Y(l.top + 4), 2);
     if (n && !row_shown(l, n - 1)) text(c, L"\u25BC", arrow, g_theme.faint, c.X(x1 + 24), c.Y(l.end - 22), 2);
     for (size_t i = 0; i < n; ++i) {
         const RowView& r = v.rows[i];
@@ -603,6 +632,8 @@ void page_fg(const Ctx& c, const View& v) {
             if (strong && r.enabled) fill(c, b, with_alpha(ac.base, strong));
             frame(c, b, !r.enabled ? g_theme.faint : r.waiting || sel ? ac.hi : with_alpha(ac.base, 120), c.L(1));
             text(c, t.c_str(), val, r.waiting ? g_theme.bright : vc, b.X + bw / 2, vy, 1);
+        } else if (r.kind == TRML_PAGE) {
+            left = text(c, L"\u203A", val, soft, xr, vy, 2);
         } else {   // info
             const std::wstring t = fit(c, r.value.c_str(), val, c.L(330), false);
             left = xr - text_w(c, t.c_str(), val);
@@ -615,7 +646,7 @@ void page_fg(const Ctx& c, const View& v) {
     const float w = c.L(x1 - x0);
     if (!v.desc.empty()) dy = wrap(c, v.desc.c_str(), desc, g_theme.note, c.X(x0), dy, w, c.L(25));
     if (!v.warn.empty()) dy = wrap(c, v.warn.c_str(), desc, kAlarm, c.X(x0), dy, w, c.L(25));
-    if (dy > c.Y(l.end + kFoot + 8)) cut(L"too many lines", v.desc + v.warn);
+    if (dy > c.Y(l.foot + 8)) cut(L"too many lines", v.desc + v.warn);
 }
 
 // ---------------------------------------------------------------- the cached layer
@@ -648,13 +679,14 @@ Ctx make_ctx(Graphics* g, int w, int h) {
 }
 
 std::wstring layer_key(const View& v) {
-    std::wstring k = std::to_wstring(v.screen) + L"g" + std::to_wstring(v.game) + (v.in_level ? L"l" : L"t") + std::to_wstring(v.accent) + L"|" + v.title +
+    std::wstring k = std::to_wstring(v.screen) + L"g" + std::to_wstring(v.game) + (v.in_level ? L"l" : L"t") + std::to_wstring(v.accent) + L"|" + v.eyebrow + L"|" + v.title +
                      L"|" + v.sub + L"|" + std::to_wstring(v.lang) + (movable(v) ? L"m" : L"") + (v.direct ? L"d" : L"");
     if (v.screen == SCREEN_HUB) {
         const HubLayout l = hub_layout(v);
         k += std::to_wstring(v.hub.size()) + L"," + std::to_wstring(l.first) + L"k" + std::to_wstring(hub_keys(v));
     } else {
         for (const RowView& r : v.rows) k += r.kind == TRML_HEADING ? L'h' : L'r';
+        if (bare(v)) k += v.plain ? L'p' : L'b';
     }
     return k;
 }

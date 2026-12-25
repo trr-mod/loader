@@ -33,7 +33,7 @@
 extern "C" {
 #endif
 
-#define TRML_API 5u   // 2: views, value_text; 3: hook; 4: text, all languages; 5: set_desc
+#define TRML_API 6u   // 2: views, value_text; 3: hook; 4: text, all languages; 5: set_desc; 6: the page's desc in set_desc, a page in the page
 
 typedef struct TrmlMod TrmlMod;   // the mod itself, as the loader knows it
 
@@ -47,11 +47,14 @@ enum {                    // TrmlRow.kind, and what its value means
                           // pressed while playing
     TRML_BUTTON = 4,      // on_press when it is chosen
     TRML_INFO = 5,        // text on the right (unit, then set_text)
-    TRML_HEADING = 6      // a heading above the rows after it
+    TRML_HEADING = 6,     // a heading above the rows after it
+    TRML_PAGE = 7         // since TRML_API 6: opens a page of its own, with the rows after it that have TRML_ON_PAGE; Esc goes back.
+                          // unit: that page's title (none: the label). Its desc is also the text under that title, four lines at most
 };
 
 enum { TRML_CTRL = 0x100, TRML_SHIFT = 0x200, TRML_ALT = 0x400 };   // in a key's value, from loader 0.12 on
-enum { TRML_SESSION = 1 };                                   // TrmlRow.flags: never saved, starts at its default
+enum { TRML_SESSION = 1,                                     // TrmlRow.flags: never saved, starts at its default
+       TRML_ON_PAGE = 2 };                                   // on the page of the last TRML_PAGE before it, not on the mod's own
 // A page's colour. GOLD is the game's own: gold in Tomb Raider I, green in II, orange on blue in III (trml_theme).
 enum { TRML_GOLD = 0, TRML_MOSS = 1, TRML_CRIMSON = 2 };
 enum { TRML_TICK_PRE = 0, TRML_TICK_POST = 1 };              // before / after the game moves Lara (30 ticks a second)
@@ -80,7 +83,7 @@ typedef struct TrmlRow {
     const char* id;         // a-z 0-9 _ ; unique in the mod; the key in the settings file (not needed by a heading)
     const char* label;
     const char* desc;       // one or two sentences, shown while the row is selected (may be null)
-    const char* unit;       // slider: after the number; button: the text on it; info: its text
+    const char* unit;       // slider: after the number; button: the text on it; info: its text; page: its title
     double value;           // the default
     double lo, hi, step;    // slider
     const char* const* options;   // choice
@@ -157,6 +160,8 @@ typedef struct TrmlHost {
     // since TRML_API 5
     // Another text for the row's desc, also while the menu shows it. It is translated like the first one; what is put together
     // from pieces the mod asks for with text() and gives again when the language changes. "\n" begins a new line.
+    // Since TRML_API 6 the id "" is the page itself: its text under the title, four lines at most. The list of the mods shows
+    // only what comes before the first "\n". (A row without a desc leaves that place to the list, when the list is long.)
     int (*set_desc)(TrmlMod*, const char* id, const char* desc);
 } TrmlHost;
 

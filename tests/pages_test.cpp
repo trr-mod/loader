@@ -92,6 +92,7 @@ int wmain(int argc, wchar_t** argv) {
     const struct { int w, h; const wchar_t* tag; } sizes[] = {{1920, 1080, L""}, {1024, 768, L"_small"}};
     std::vector<uint32_t> px(1920 * 1080);
     for (int l = from; l < to_lang; ++l) {
+        int insides = 0;                                // the pages in a page
         const char* const code = language(l).code;
         speak(l);
         CHECK(lang() == l);
@@ -105,14 +106,40 @@ int wmain(int argc, wchar_t** argv) {
                     if (r.user && &m == &own) continue;    // a file: its mod's name
                     want(m, r.label, code);
                     want(m, r.desc, code);
-                    if (r.kind == TRML_BUTTON) want(m, r.unit, code);
+                    if (r.kind == TRML_BUTTON || r.kind == TRML_PAGE) want(m, r.unit, code);
                     if (r.id != "language" || &m != &own)
                         for (const std::wstring& o : r.options) want(m, o, code);
                 }
             }
         }
-        // The hub, then each page with each of its rows selected: the texts of a row are under the list.
+        // The hub, then each page, also those in a page, with each of its rows selected: the texts of a row are under the list.
         Menu m;
+        const auto walk = [&](const auto& self, const std::wstring& tag) -> void {
+            const int first = m.view(true).sel;
+            for (int k = 0;; ++k) {
+                View v = m.view(true);
+                if (k && v.sel == first) break;
+                const int sel = v.sel;
+                if (v.screen == SCREEN_PAGE && tag.find(L"_in") == std::wstring::npos) v.direct = k == 1;   // (as opened by its key: "Close", not "Back")
+                CHECK(v.lang == l);
+                for (const auto& s : sizes) {
+                    if (k && s.w == 1920) continue;     // (the narrow one is the hard one)
+                    cuts.clear();
+                    CHECK(render(v, px.data(), s.w, s.h));
+                    for (const std::wstring& c : cuts) seen.insert(wide(code) + L", " + v.title + L", " + std::to_wstring(s.h) + L": " + c);
+                    if (k == 0) save_png(px.data(), s.w, s.h, (wide(code) + tag + s.tag + L".png").c_str());
+                }
+                if (v.screen == SCREEN_PAGE && sel >= 0 && v.rows[sel].kind == TRML_PAGE) {
+                    m.nav(NAV_ENTER);
+                    CHECK(m.view(true).eyebrow == v.title);
+                    self(self, tag + L"_in" + std::to_wstring(sel));
+                    m.nav(NAV_BACK);
+                    CHECK(m.view(true).title == v.title && m.view(true).sel == sel);
+                    ++insides;
+                }
+                m.nav(NAV_DOWN);
+            }
+        };
         m.nav(NAV_MENU);
         const int pages = static_cast<int>(m.view(true).hub.size());
         for (int p = -1; p < pages; ++p) {
@@ -122,7 +149,6 @@ int wmain(int argc, wchar_t** argv) {
                 while (m.view(true).sel != p) m.nav(NAV_DOWN);
                 m.nav(NAV_ENTER);
             }
-            const int first = m.view(true).sel;
             const bool hub = p < 0;
             if (hub) {                                  // while a key is awaited
                 m.nav(NAV_KEY);
@@ -133,21 +159,9 @@ int wmain(int argc, wchar_t** argv) {
                 save_png(px.data(), 1024, 768, (wide(code) + L"_hub_waiting.png").c_str());
                 m.key(VK_ESCAPE);
             }
-            for (int k = 0;; ++k) {
-                View v = m.view(true);
-                if (k && v.sel == first) break;
-                v.direct = k == 1;                      // (as opened by its key: "Close", not "Back")
-                CHECK(v.lang == l);
-                for (const auto& s : sizes) {
-                    if (k && s.w == 1920) continue;     // (the narrow one is the hard one)
-                    cuts.clear();
-                    CHECK(render(v, px.data(), s.w, s.h));
-                    for (const std::wstring& c : cuts) seen.insert(wide(code) + L", " + v.title + L", " + std::to_wstring(s.h) + L": " + c);
-                    if (k == 0) save_png(px.data(), s.w, s.h, (wide(code) + (hub ? L"_hub" : L"_page" + std::to_wstring(p)) + s.tag + L".png").c_str());
-                }
-                m.nav(NAV_DOWN);
-            }
+            walk(walk, hub ? L"_hub" : L"_page" + std::to_wstring(p));
         }
+        CHECK(insides > 0);                             // (that of rows.dll)
         // The language row with each language in it: their names are written in their own letters.
         Hold h(model_lock());
         TrmlMod& own = mods()[0];

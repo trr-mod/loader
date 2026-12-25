@@ -1,5 +1,6 @@
 // Rows, saved values, callbacks, moving through the menu, the list of mod files, and the drawing (the pictures stay in the
 // folder of the run).
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <vector>
@@ -71,7 +72,8 @@ static void themes(Menu& m, const std::wstring& dir) {
             std::vector<uint32_t> px(1920 * 1080);
             CHECK(render(red, px.data(), 1920, 1080) && save_png(px.data(), 1920, 1080, (dir + L"game" + std::to_wstring(game) + L"_red.png").c_str()));
         }
-    CHECK(drawn[0] != drawn[1] && drawn[1] != drawn[2] && drawn[0] != drawn[2]);
+    for (size_t a = 0; a < drawn.size(); ++a)
+        for (size_t b = 0; b < a; ++b) CHECK(drawn[a] != drawn[b]);
 }
 
 static bool click(Menu& m, int what, int index, int part) {
@@ -79,6 +81,146 @@ static bool click(Menu& m, int what, int index, int part) {
     if (!hit_find(what, index, part, &x, &y)) return false;
     m.click(hit_at(x, y));
     return true;
+}
+
+// A page in the page of a mod: what is on which, the way there and back, and that each row stays itself wherever it is shown.
+static void page_in_page(const std::wstring& dir) {
+    TrmlMod& d = mods().emplace_back();
+    d.id = "d";
+    d.title = d.name = L"Quarta";
+    d.desc = L"Una quarta mod";
+    d.ini = dir + L"d.ini";
+    d.state = MOD_LOADED;
+    ini_set(d.ini, "settings", "deep", "70");
+    std::string why;
+    const auto add = [&](TrmlRow r, bool inside = false) { if (inside) r.flags |= TRML_ON_PAGE; return add_row(d, r, &why); };
+    CHECK(!add(row(TRML_TOGGLE, "early", "x"), true) && why == "there is no page before it");
+    CHECK(add(row(TRML_TOGGLE, "top", "Sopra", 1)));                         // 0
+    TrmlRow r = row(TRML_PAGE, "more", "Visualizza");
+    r.unit = "Dentro";
+    r.desc = "Quello che c'\xC3\xA8 dentro.";
+    CHECK(add(r));                                                           // 1
+    CHECK(!add(row(TRML_PAGE, "deeper", "x"), true) && why == "a page cannot be inside another one");
+    CHECK(add(row(TRML_HEADING, nullptr, "Titoletto"), true));               // 2
+    CHECK(add(row(TRML_TOGGLE, "switch", "Interruttore"), true));            // 3
+    CHECK(add(row(TRML_TOGGLE, "bottom", "Sotto", 1)));                      // 4: the mod's own again
+    r = row(TRML_SLIDER, "deep", "Cursore", 50);
+    r.hi = 100;
+    r.step = 10;
+    CHECK(add(r, true));                                                     // 5
+    CHECK(add(row(TRML_BUTTON, "press", "Pulsante"), true));                 // 6
+    CHECK(add(row(TRML_PAGE, "list", "Elenco")));                            // 7: no title of its own, no text
+    for (int i = 0; i < 40; ++i) CHECK(add(row(TRML_INFO, ("line" + std::to_string(i)).c_str(), "Riga"), true));
+    CHECK(add(row(TRML_PAGE, "nothing", "Vuota")));                          // 48
+    CHECK(value_of(d, "deep") == 70 && value_of(d, "more") == 0);
+
+    Menu m;
+    set_page_key(d, VK_F8);
+    m.open_by_key(VK_F8);
+    View v = m.view(true);
+    CHECK(v.title == d.title && v.rows.size() == 5 && v.rows[1].kind == TRML_PAGE && v.rows[2].label == L"Sotto" && v.sel == 0 && v.direct);
+    m.nav(NAV_DOWN);
+    CHECK(m.view(true).desc == L"Quello che c'\u00E8 dentro.");
+    m.nav(NAV_LEFT);
+    CHECK(m.view(true).title == d.title);
+    CHECK(draw(m, 1920, 1080, (dir + L"sub_row.png").c_str()));
+    for (const Nav in : {NAV_RIGHT, NAV_ENTER}) {
+        m.nav(in);
+        v = m.view(true);
+        CHECK(v.title == L"Dentro" && v.eyebrow == d.title && v.sub == L"Quello che c'\u00E8 dentro." && !v.direct);
+        CHECK(v.rows.size() == 4 && v.rows[0].kind == TRML_HEADING && v.sel == 1 && v.rows[1].label == L"Interruttore");
+        m.nav(NAV_BACK);                                // to the row that opened it; not out of the menu
+        CHECK(m.view(true).title == d.title && m.view(true).sel == 1 && m.view(true).direct);
+    }
+    // The keys and the mouse reach the rows that are shown, not those that have their places on the first page.
+    m.nav(NAV_ENTER);
+    m.nav(NAV_ENTER);
+    CHECK(value_of(d, "switch") == 1 && value_of(d, "top") == 1);
+    CHECK(draw(m, 1920, 1080, (dir + L"sub.png").c_str()) && click(m, HIT_ITEM, 1, PART_ROW) && value_of(d, "switch") == 0);
+    m.nav(NAV_DOWN);
+    m.nav(NAV_RIGHT);
+    CHECK(m.view(true).sel == 2 && value_of(d, "deep") == 80);
+    m.drag(2, 0.2f);
+    CHECK(value_of(d, "deep") == 20);
+    m.drag(1, 0.9f);                                    // (no slider)
+    m.drag(9, 0.9f);
+    m.click({HIT_ITEM, 9, PART_ROW});
+    CHECK(m.view(true).sel == 2 && value_of(d, "deep") == 20);
+    set_value(d, "top", 0);
+    set_value(d, "switch", 1);
+    m.nav(NAV_DEFAULTS);                                // of what is shown
+    CHECK(value_of(d, "deep") == 50 && value_of(d, "switch") == 0 && value_of(d, "top") == 0);
+    m.nav(NAV_DOWN);
+    flush_events();
+    g_calls.clear();
+    m.nav(NAV_ENTER);
+    flush_events();
+    CHECK(g_calls == std::vector<std::string>{"press!"});
+    g_calls.clear();
+    m.nav(NAV_DOWN);                                    // round to the top, over the heading
+    CHECK(m.view(true).sel == 1);
+    CHECK(set_desc(d, "more", "Altro\ntesto") && m.view(true).sub == L"Altro\ntesto");
+    CHECK(draw(m, 1920, 1080, nullptr) && click(m, HIT_NAV, NAV_BACK, PART_ROW) && m.view(true).sel == 1);
+    m.nav(NAV_DEFAULTS);
+    CHECK(value_of(d, "top") == 1);
+    set_value(d, "deep", 30);
+    save_all();
+    CHECK(ini_get(d.ini, "settings", "deep") == "30" && ini_get(d.ini, "settings", "more").empty());
+
+    // A long one, only to read: no key that changes something is shown; the wheel; its last row, and back again to a list that is short.
+    for (int i = 0; i < 2; ++i) m.nav(NAV_DOWN);
+    CHECK(draw(m, 1920, 1080, nullptr) && click(m, HIT_NAV, NAV_DEFAULTS, PART_ROW) && click(m, HIT_ITEM, 3, PART_ROW));
+    v = m.view(true);
+    CHECK(v.title == L"Elenco" && v.sub.empty() && v.rows.size() == 40 && v.sel == 0 && v.anchor == 0);
+    float x, y;
+    CHECK(draw(m, 1920, 1080, (dir + L"sub_long.png").c_str()) && !hit_find(HIT_NAV, NAV_DEFAULTS, PART_ROW, &x, &y) && !hit_find(HIT_ITEM, 39, PART_ROW, &x, &y));
+    m.wheel(-100);
+    CHECK(m.view(true).anchor == 39 && draw(m, 1920, 1080, nullptr) && hit_find(HIT_ITEM, 39, PART_ROW, &x, &y));
+    m.nav(NAV_UP);
+    CHECK(m.view(true).sel == 39 && m.view(true).anchor == 39);
+    m.nav(NAV_BACK);
+    CHECK(m.view(true).sel == 3 && m.view(true).anchor == 3);
+
+    // Where no row has a description there is no place for it: the panel ends below the rows.
+    CHECK(!m.view(true).plain && v.plain);
+    float ends[2];
+    for (const bool plain : {false, true}) {
+        View few = v;
+        few.rows.resize(20);
+        few.plain = plain;
+        std::vector<uint32_t> px(1920 * 1080);
+        CHECK(render(few, px.data(), 1920, 1080) && hit_find(HIT_ITEM, 19, PART_ROW, &x, &y) && hit_find(HIT_NAV, NAV_BACK, PART_ROW, &x, &ends[plain]) && y < ends[plain]);
+    }
+    CHECK(std::abs(ends[0] - ends[1] - 104) < 1.5f);
+
+    // One with nothing on it; one that is greyed; the page's own key and the menu's close it from inside; a crash.
+    m.nav(NAV_DOWN);
+    m.nav(NAV_ENTER);
+    CHECK(m.view(true).title == L"Vuota" && m.view(true).rows.empty() && m.view(true).sel == -1 && draw(m, 1920, 1080, nullptr));
+    for (const Nav n : {NAV_UP, NAV_DOWN, NAV_LEFT, NAV_RIGHT, NAV_ENTER, NAV_DEFAULTS, NAV_RAISE, NAV_LOWER}) m.nav(n);
+    m.nav(NAV_BACK);
+    CHECK(m.view(true).title == d.title && m.view(true).sel == 4);
+    CHECK(set_enabled(d, "nothing", false));
+    m.nav(NAV_ENTER);
+    CHECK(m.view(true).title == d.title);
+    m.nav(NAV_BACK);
+    CHECK(m.screen() == SCREEN_NONE);
+    for (const bool own_key : {true, false}) {
+        m.open_by_key(VK_F8);
+        m.nav(NAV_DOWN);
+        m.nav(NAV_ENTER);
+        CHECK(m.view(true).title == L"Dentro");
+        if (own_key) m.open_by_key(VK_F8);
+        else m.nav(NAV_MENU);
+        CHECK(m.screen() == SCREEN_NONE);
+    }
+    m.open_by_key(VK_F8);
+    CHECK(m.view(true).title == d.title);               // (not where it was left)
+    m.nav(NAV_DOWN);
+    m.nav(NAV_ENTER);
+    d.state = MOD_FAILED;
+    CHECK(m.view(true).screen == SCREEN_HUB);
+    m.close();
 }
 
 int main() {
@@ -263,6 +405,22 @@ int main() {
     CHECK(set_desc(a, on_row.c_str(), "one\ntwo") && m.view(true).desc == L"one\ntwo" && !set_desc(a, "nowhere", "x"));
     CHECK(draw(m, 1920, 1080, nullptr));
     CHECK(set_desc(a, on_row.c_str(), "") && m.view(true).desc.empty() && set_desc(a, on_row.c_str(), utf8(first).c_str()) && m.view(true).desc == first);
+    // The page's own text, of more lines: it moves the rows down. The list of the mods shows the first one.
+    const auto row_y = [&] { float x, y = 0; CHECK(draw(m, 1920, 1080, nullptr) && hit_find(HIT_ITEM, 1, PART_ROW, &x, &y)); return y; };
+    const std::wstring page_text = a.desc;
+    const float one_line = row_y();
+    CHECK(set_desc(a, "", "uno\ndue\ntre") && !set_desc(a, nullptr, "x") && m.view(true).sub == L"uno\ndue\ntre" && row_y() == one_line + 44);
+    CHECK(set_desc(a, "", std::string(61, 'w').replace(30, 1, " ").c_str()) && row_y() == one_line + 22);
+    std::vector<std::wstring> cuts;
+    note_cuts(&cuts);
+    CHECK(set_desc(a, "", "1\n2\n3\n4") && row_y() == one_line + 66 && cuts.empty());
+    CHECK(set_desc(a, "", "1\n2\n3\n4\n5") && row_y() == one_line + 66 && !cuts.empty());
+    note_cuts(nullptr);
+    CHECK(set_desc(a, "", "") && row_y() == one_line && set_desc(a, "", "uno\ndue"));
+    Menu list;
+    list.nav(NAV_MENU);
+    CHECK(list.view(true).hub[0].name == a.title && list.view(true).hub[0].desc == L"uno");
+    CHECK(set_desc(a, "", utf8(page_text).c_str()) && list.view(true).hub[0].desc == page_text && row_y() == one_line);
     CHECK(set_value(a, "slider", 12) && value_of(a, "slider") == 10 && !set_value(a, "info", 1));
     seen("");                                           // (no callback for what the mod set itself)
 
@@ -360,11 +518,20 @@ int main() {
     m.nav(NAV_UP);
     m.nav(NAV_ENTER);
     CHECK(m.view(true).title == a.title);
+    int most[2] = {};                                   // rows shown at once: with a description of the selected one, without
     for (int i = 0; i < 49; ++i) {
         CHECK(draw(m, 1280, 720, i == 30 ? (dir + L"long.png").c_str() : nullptr) &&
               hit_find(HIT_ITEM, m.view(true).sel, PART_ROW, &x, &y));
+        int shown = 0;
+        for (int k = 0; k < static_cast<int>(a.rows.size()); ++k) shown += hit_find(HIT_ITEM, k, PART_ROW, &x, &y);
+        int& of = most[m.view(true).desc.empty()];
+        of = std::max(of, shown);
         m.nav(NAV_DOWN);
     }
+    CHECK(most[0] >= 20 && most[1] >= most[0] + 3);
+    for (size_t i = 0; i < a.rows.size() && m.view(true).sel != static_cast<int>(a.rows.size()) - 1; ++i) m.nav(NAV_DOWN);
+    CHECK(draw(m, 1920, 1080, (dir + L"long_end.png").c_str()));   // the last row: the list ends with it, at the end of the larger place
+    CHECK(hit_find(HIT_ITEM, m.view(true).sel, PART_ROW, &x, &y) && std::abs(y - (1004 - 15)) < 1.5f);
     m.nav(NAV_MENU);
     CHECK(m.screen() == SCREEN_NONE);
 
@@ -494,6 +661,7 @@ int main() {
     CHECK(page_key(c) == 0 && !m.view(true).waiting && !m.waiting());
     m.close();
 
+    page_in_page(dir);
     std::vector<uint32_t> p(32 * 32);
     CHECK(render_pointer(p.data(), 32) && p[33 * 2] != 0);
     return finish();

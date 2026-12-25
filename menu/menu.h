@@ -41,6 +41,7 @@ struct View {
     int sel = 0;
     int anchor = 0;            // the row a long list scrolls to show
     std::wstring desc, warn;   // of the selected row; warn: in red after it
+    bool plain = false;        // no row of the page has either
     bool waiting = false;
     bool direct = false;       // a page opened by its own key: Esc closes it
     bool operator==(const View&) const = default;
@@ -63,23 +64,28 @@ public:
     void open_by_key(int vk);                      // a page's own key: opens it, or closes it when it is the one open
     void hover(const Hit& h);
     void click(const Hit& h);
-    void drag(int row, float frac);
+    void drag(int place, float frac);              // Hit.index of its slider
     void wheel(int notches);                       // + = away from the player
     View view(bool in_level);
 
 private:
     TrmlMod& mod() { return mods()[page_]; }
     void open_hub();
-    void open_page(int mod);
+    void open_page(int mod, int sub = -1);         // sub: the row whose page it is, -1: the mod's own
+    void leave_sub();                              // back to that row
+    std::vector<int> shown();                      // the rows of the page that is open, as indexes into the mod's; a View and a Hit have their places in this
     void step(int dir);                            // -1 / +1, 0 = Enter
     void move(int dir);
-    bool selectable(int row);
+    bool selectable(int row);                      // (rows of the mod, here and below)
     bool file(int row) { return page_ == 0 && mod().rows[row].user; }   // the row stands for a file of the mods folder
+    int row_at(int place);                         // of a Hit; -1 = none
     void set(int row, double v);
     std::vector<int> hub_mods() const;             // indexes into mods(), in the hub's order
 
     Screen screen_ = SCREEN_NONE;
-    int hub_sel_ = 0, page_ = 0, sel_ = 0, anchor_ = 0;
+    int hub_sel_ = 0, page_ = 0, sub_ = -1;
+    int sel_ = 0;                                  // a row of the mod
+    int anchor_ = 0;                               // a place in shown()
     bool waiting_ = false;
     bool direct_ = false;                          // opened by its key, not from the hub: back closes the menu
 };

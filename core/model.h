@@ -28,6 +28,7 @@ struct Row {
     bool keep = false;         // "defaults" leaves it alone (the switches of the mod files)
     bool enabled = true;
     int decimals = 0;
+    int page = -1;             // the TRML_PAGE row whose page it is on, -1: the mod's own
     std::string id;
     std::wstring label, desc, unit;       // (all texts as the mod gave them: say() when they are shown)
     std::vector<std::wstring> options;

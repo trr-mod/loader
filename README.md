@@ -4,7 +4,7 @@ Carica più mod in **Tomb Raider I-III Remastered**: basta copiare una DLL nella
 gioco. Le mod fatte con l'SDK hanno anche una pagina nel menu, tutte con la stessa grafica: descrivono soltanto le loro voci,
 al resto pensa il loader.
 
-Versione 0.12.0.
+Versione 0.14.1.
 
 ## Giochi
 
@@ -181,7 +181,8 @@ bool mod_init(trml::Mod& mod) {
 ```
 
 Controlli: `toggle`, `choice`, `slider`, `key`, `button`, `info`, più `heading` per i titoletti. Con `.session = true` il valore
-non viene salvato. I loro parametri sono in [sdk/trml.hpp](sdk/trml.hpp); le regole complete sono in
+non viene salvato. `mod.subpage(...)` aggiunge una voce che apre una pagina a parte, con le voci create nella sua funzione: per un elenco
+lungo o per impostazioni che si usano di rado. Esc riporta alla pagina della mod. I loro parametri sono in [sdk/trml.hpp](sdk/trml.hpp); le regole complete sono in
 [sdk/trml.h](sdk/trml.h), l'interfaccia C per chi non usa C++20. Un file `.rc` come [quello del template](template/src/NAME.rc)
 dà la descrizione che il menu mostra nell'elenco delle mod.
 
@@ -190,7 +191,9 @@ I testi si scrivono in inglese e il menu li mostra nella lingua del gioco: le tr
 in inglese. Quello che una mod disegna o compone da sé lo chiede con `trml::tr("...")`.
 
 Mentre si gioca una mod può cambiare il testo di una voce `info` con `.text(...)`, la descrizione di qualsiasi voce con `.desc(...)` e
-spegnerla con `.enable(false)`.
+spegnerla con `.enable(false)`. `trml::page_desc(...)` cambia il testo sotto il titolo della pagina, che può avere fino a quattro righe
+(nell'elenco delle mod si legge solo quello che viene prima del primo a capo). Quando la voce scelta non ha una descrizione, un elenco lungo
+usa anche quello spazio.
 
 `mod.hook(...)` mette una funzione della mod al posto di una del gioco, dopo aver controllato che i suoi primi byte siano
 quelli attesi. `tr-mod-cheats` lo usa per il fuoco, i pendii e gli spari.
