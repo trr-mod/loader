@@ -4,7 +4,7 @@ Carica più mod in **Tomb Raider I-III Remastered**: basta copiare una DLL nella
 gioco. Le mod fatte con l'SDK hanno anche una pagina nel menu, tutte con la stessa grafica: descrivono soltanto le loro voci,
 al resto pensa il loader.
 
-Versione 0.14.1.
+Versione 0.15.0.
 
 ## Giochi
 
@@ -120,6 +120,11 @@ Funziona anche il mouse. Durante un livello il gioco resta fermo finché il menu
 
 I colori sono quelli del gioco: oro in Tomb Raider I, verde nel II, azzurro e arancione nel III.
 
+Se giochi con la grafica classica, il menu e le pagine di tutte le mod prendono l'aspetto dei menu originali: le lettere del gioco, i suoi
+riquadri e barre come quelle di Lara. Con la grafica moderna restano come sono. Cambia da solo con la grafica del gioco, non c'è niente da
+scegliere. Le lettere vengono lette dalla cartella del gioco (`TEX`), che non viene modificata; se i file non sono quelli attesi, il menu
+resta quello moderno. Le poche lettere che al gioco mancano sono quelle di Windows.
+
 ## Lingue
 
 Menu, mappa e cheat sono tradotti nelle 20 lingue del gioco e seguono quella scelta nelle opzioni del gioco, anche se la cambi
@@ -204,6 +209,20 @@ Queste funzioni girano sul thread di disegno, non su quello del gioco. `tr-mod-m
 
 I colori del menu in ogni gioco sono in [sdk/trml.h](sdk/trml.h) (`trml_theme`): una mod che disegna da sé li chiede con
 `trml::theme()`, così resta intonata al resto. Una pagina senza colore proprio (`TRML_GOLD`) ha quello del gioco.
+
+Una mod non si occupa di caratteri né di stile: la sua pagina segue da sola la grafica classica o moderna. Se disegna qualcosa da sé può
+fare lo stesso (dal loader 0.15.0):
+
+```cpp
+if (trml::classic()) {                                   // si gioca con la grafica classica?
+    trml::box(f, {10, 10, 300, 60});                     // un riquadro come quelli del gioco (anche TRML_TITLE, TRML_SELECTED)
+    trml::write(f, trml::tr("Hello"), 160, 40,           // un testo con le lettere del gioco; 40 è la metà delle cifre
+                {.digit = 20, .colour = trml::classic_theme().title, .align = TRML_CENTRE, .edge = 2});
+}
+```
+
+`f` è il `TrmlFrame` ricevuto per disegnare, `trml::written_width(...)` dice quanto è largo un testo. La grafica può cambiare in qualsiasi
+momento: chi ridisegna solo quando serve deve farlo anche quando cambia `trml::classic()`.
 
 Gli indirizzi del gioco non fanno parte dell'SDK: ogni mod tiene i propri, uno per gioco. La stessa DLL va bene per tutti i
 giochi: `tr-mod-map` e `tr-mod-cheats` hanno una tabella di indirizzi per gioco e scelgono all'avvio. L'ultimo valore di

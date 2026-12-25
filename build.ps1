@@ -50,18 +50,28 @@ $own = foreach ($n in 1, 2, 3) {
 function Skip($what) { Write-Host "SKIPPED: $what (not found in $Game; give the game's folder with -Game)" -ForegroundColor Yellow }
 $runs = @()
 function Add-Run($name, $test, $case) { $script:runs += @{ Name = $name; File = "$PSScriptRoot\build\tests\${test}_test.exe"; Args = $case } }
-'menu', 'window', 'views' | ForEach-Object { Add-Run $_ $_ }
+'menu', 'views' | ForEach-Object { Add-Run $_ $_ }
+Add-Run 'window' 'window' $(if ($own -contains 1) { "`"$Game\1`"" })
 foreach ($n in 1, 2, 3) {
     if ($own -notcontains $n) { Skip "the tests on Tomb Raider ${n}: a supported tomb$n.dll"; continue }
-    Add-Run "game-$n" 'game' "$n"
+    Add-Run "game-$n" 'game' @("$n", "`"$Game\$n`"")
     'normal', 'nomenu', 'altered' | ForEach-Object { Add-Run "loader-$n-$_" 'loader' @("$n", $_) }
 }
 if ($own -contains 1) { 'nothing', 'alone', 'badmods' | ForEach-Object { Add-Run "loader-$_" 'loader' @('1', $_) } }
 if ($own.Count -eq 3) { Add-Run 'loader-three' 'loader' @('1', 'three') } else { Skip 'the three games together: their DLLs' }
-# Every page in every language. The two mods too, if they are beside this one and built; the pictures stay in build\run-...
-$pages = @("$PSScriptRoot\dist\1\mods\menu.dll", "$PSScriptRoot\build\tests\rows.dll", "$PSScriptRoot\..\tr-mod-map\dist\1\mods\map.dll",
-           "$PSScriptRoot\..\tr-mod-cheats\dist\1\mods\cheats.dll") | Where-Object { Test-Path $_ } | ForEach-Object { "`"$((Resolve-Path $_).Path)`"" }
-0, 5, 10, 15 | ForEach-Object { Add-Run "pages-$_" 'pages' (@("$_", '5') + $pages) }   # (five languages each)
+# Every page in every language. The mods too, those that are beside this one and built; the pictures stay in build\run-...
+function Get-Built($files) { $files | Where-Object { Test-Path $_ } | ForEach-Object { "`"$((Resolve-Path $_).Path)`"" } }
+$pages = @(Get-Built "$PSScriptRoot\dist\1\mods\menu.dll", "$PSScriptRoot\build\tests\rows.dll") +
+    @(Get-Built ('map', 'cheats', 'flashlight' | ForEach-Object { "$PSScriptRoot\..\tr-mod-$_\dist\1\mods\$_.dll" }))
+$more = @(Get-Built ('hud', 'levels', 'outfits' | ForEach-Object { "$PSScriptRoot\..\tr-mod-$_\dist\1\mods\$_.dll" }))   # (they need a game's DLL)
+0, 5, 10, 15 | ForEach-Object { Add-Run "pages-$_" 'pages' (@("$_", '5', '0') + $pages) }   # (five languages each)
+# The same as they look with the old graphics: I and II have the same letters, but for their colours (one language is enough), III has others.
+foreach ($n in 1, 2, 3) {
+    if ($own -notcontains $n) { Skip "the pages with the old graphics of Tomb Raider ${n}"; continue }
+    $(if ($n -eq 2) { 3 } else { 0, 5, 10, 15 }) | ForEach-Object {
+        Add-Run "pages-old$n-$_" 'pages' (@("$_", $(if ($n -eq 2) { '1' } else { '5' }), "`"$n=$Game\$n`"") + $pages + $more)
+    }
+}
 # The template makes a mod that builds and runs in this loader.
 $runs += @{ Name = 'template'; File = (Get-Process -Id $PID).Path
             Args = @('-NoProfile', '-File', "`"$PSScriptRoot\tests\template_test.ps1`"", '-Game', "`"$Game`"") }

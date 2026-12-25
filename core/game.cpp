@@ -6,6 +6,7 @@
 #include <cstring>
 
 #include "../common/games.h"
+#include "classic.h"
 #include "hooks.h"
 #include "keys.h"
 #include "lang.h"
@@ -168,6 +169,10 @@ bool photo_mode() {
 int language() {
     const int l = shared ? *reinterpret_cast<const volatile int32_t*>(shared + IFACE_LANGUAGE) : -1;
     return l >= 0 && l < LANGS ? l : windows_language();
+}
+
+bool classic() {
+    return shared && !(*(const_cast<const volatile uint8_t*>(shared) + IFACE_GRAPHICS) & 1) && classic::ready();
 }
 
 void hook_input() {            // (the table is the exe's, one for the three games)

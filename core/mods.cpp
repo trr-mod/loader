@@ -1,7 +1,9 @@
 #include "mods.h"
 
+#include <algorithm>
 #include <vector>
 
+#include "classic.h"
 #include "files.h"
 #include "game.h"
 #include "hooks.h"
@@ -83,10 +85,29 @@ int host_hook(TrmlMod* m, uint32_t rva, const uint8_t* expect, int32_t size, con
     return 0;
 }
 
+int host_classic() { return game::classic(); }
+classic::Picture picture_of(const TrmlFrame& f) { return {f.pixels, f.w, f.h}; }
+int host_write(const TrmlFrame* f, const TrmlText* t) {
+    if (!t || t->size < sizeof(TrmlText) || !t->text || t->digit <= 0 || !classic::ready()) return 0;
+    const std::wstring s = wide(t->text);
+    const float digit = static_cast<float>(t->digit), w = classic::width(s, digit);
+    if (f && f->pixels)
+        classic::write(picture_of(*f), s, static_cast<float>(t->x) - w * static_cast<float>(std::clamp(t->align, 0, 2)) / 2, static_cast<float>(t->y + (t->digit + 1) / 2), digit,
+                       classic::Ink::of(t->colour), std::clamp(t->edge, 0, 32));
+    return static_cast<int>(w + 0.5f);
+}
+int host_box(const TrmlFrame* f, const TrmlRect* r, int32_t kind, int32_t alpha) {
+    if (!f || !f->pixels || !r || kind < TRML_PANEL || kind > TRML_SELECTED) return 0;
+    RECT of = {};                                    // (a HUD's picture is a small part of it)
+    if (!GetClientRect(game::window(), &of)) of.bottom = f->h;
+    classic::box(picture_of(*f), {r->x, r->y, r->w, r->h}, static_cast<classic::Box>(kind), classic::OWN, std::clamp(alpha, 0, 255), classic::line_width(of.bottom));
+    return 1;
+}
+
 const TrmlHost kHost = {sizeof(TrmlHost), TRML_API,      host_log,    host_page,     host_row,  host_get,  host_set,
                         host_set_text,    host_set_enabled, host_on_tick, host_in_level, host_game, host_base, host_language,
                         host_view,        host_show,     host_value_text, host_hook,  host_text,
-                        host_set_desc};
+                        host_set_desc,    host_classic,  host_write,  host_box};
 
 // ---- starting one ----
 

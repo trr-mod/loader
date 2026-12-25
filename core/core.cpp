@@ -6,6 +6,7 @@
 #include "../common/sha256.h"
 #include "../sdk/trml.h"
 #include "../common/util.h"
+#include "classic.h"
 #include "game.h"
 #include "mods.h"
 
@@ -43,6 +44,7 @@ extern "C" __declspec(dllexport) int trml_core_start(const TrmlBoot* b) {
         log("the game could not be hooked: the menu and the mods made for this loader stay off");
         return 1;
     }
+    classic::from(game::base, *g, std::wstring(b->dir) + L"\\TEX\\");
     start_mods(*b);
     return 1;
 }

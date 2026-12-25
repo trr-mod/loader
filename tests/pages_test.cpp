@@ -1,7 +1,9 @@
 // The pages of the real mods in all the languages of the game: nothing untranslated, nothing that does not fit.
-//   pages_test <first language> <how many> <a mod's DLL>...   in an empty folder; the pictures of every page stay there, <language>_<page>.png.
+//   pages_test <first language> <how many> <look> <a mod's DLL>...   in an empty folder; the pictures of every page stay there, <language>_<page>.png.
+// look: 0, or the look of the old graphics of the game 1, 2 or 3 and where that game is: "1=C:\...\1", with its DLL, original1.dll, beside the
+// folder of the test.
 // The mods run in the finished core beside an empty memory instead of the game's: what they hook is refused, the pages are
-// the same.
+// the same. With the look of a game they have its DLL, where they find their places: the mods that do not run without are read there.
 #include <algorithm>
 #include <cstring>
 #include <set>
@@ -9,6 +11,7 @@
 
 #include "../common/boot.h"
 #include "../common/games.h"
+#include "../core/classic.h"
 #include "../core/files.h"
 #include "../core/game.h"
 #include "../core/lang.h"
@@ -28,13 +31,14 @@ static std::set<std::wstring> g_missing;
 static void want(const TrmlMod& m, const std::wstring& en, const char* code) {
     if (same_everywhere(en)) return;
     if (m.file == L"altra.dll") return;
+    if (m.file == L"hud.dll" && en == m.name) return;   // (its name is the same everywhere)
     if ((m.file == L"rows.dll" || m.file == L"spenta.dll") && strcmp(code, "it")) return;   // (for the tests: English and Italian)
     const bool there = m.words[lang()].count(en) || mods()[0].words[lang()].count(en);
     if (!there) g_missing.insert(wide(code) + L", " + (m.file.empty() ? L"loader" : m.file) + L": " + en);
 }
 
 int wmain(int argc, wchar_t** argv) {
-    if (argc < 3) return 2;
+    if (argc < 4) return 2;
     const int from = _wtoi(argv[1]), to_lang = std::min(from + _wtoi(argv[2]), LANGS);
     wchar_t cwd[MAX_PATH];
     GetCurrentDirectoryW(MAX_PATH, cwd);
@@ -45,20 +49,35 @@ int wmain(int argc, wchar_t** argv) {
     CreateDirectoryW(L"mods", nullptr);
     static uint8_t shared[0x1000] = {};                  // as the game says its language; the threads of the core read it too
     game::shared = shared;
+    const int look = argv[3][0] - L'0';
+    if (look) {
+        const HMODULE own = LoadLibraryExW((dir + L"\\..\\original" + argv[3][0] + L".dll").c_str(), nullptr, DONT_RESOLVE_DLL_REFERENCES);
+        CHECK(own);
+        game::base = reinterpret_cast<uint8_t*>(own);
+        game::which = find_game(look);
+        classic::from(game::base, *game::which, std::wstring(argv[3] + 2) + L"\\TEX\\");
+        CHECK(classic::ready());
+    }
+    const auto seen_now = [look](Menu& m) {
+        View v = m.view(true);
+        v.classic = look != 0;
+        if (look) v.game = find_game(look)->bit;
+        return v;
+    };
     const auto speak = [](int l) {
         *reinterpret_cast<volatile int32_t*>(shared + trml::IFACE_LANGUAGE) = l;
         do { lang_refresh(game::language()); Sleep(30); } while (lang() != l);   // (one of them may just have read the old one)
     };
 
     std::vector<std::wstring> names;
-    for (int i = 3; i < argc; ++i) names.push_back(wcsrchr(argv[i], L'\\') + 1);
+    for (int i = 4; i < argc; ++i) names.push_back(wcsrchr(argv[i], L'\\') + 1);
     std::vector<TrmlBootFile> files;
-    for (int i = 3; i < argc; ++i) {
-        const std::wstring to = dir + L"\\mods\\" + names[i - 3];
+    for (int i = 4; i < argc; ++i) {
+        const std::wstring to = dir + L"\\mods\\" + names[i - 4];
         CHECK(CopyFileW(argv[i], to.c_str(), TRUE));
         // (the menu's own DLL, which only has a line in the list, stays off)
-        const bool on = names[i - 3] != L"menu.dll";
-        files.push_back({names[i - 3].c_str(), on ? LoadLibraryW(to.c_str()) : nullptr, on, 0});
+        const bool on = names[i - 4] != L"menu.dll";
+        files.push_back({names[i - 4].c_str(), on ? LoadLibraryW(to.c_str()) : nullptr, on, 0});
         CHECK(!on || files.back().dll);
     }
     // Two that are off: they are only read. One could run here, one could not.
@@ -67,7 +86,7 @@ int wmain(int argc, wchar_t** argv) {
     TrmlBoot boot = {};
     boot.size = sizeof boot;
     boot.version = TRML_VERSION;
-    boot.number = 1;
+    boot.number = look ? look : 1;
     boot.dir = dir.c_str();
     boot.files = files.data();
     boot.count = static_cast<int>(files.size());
@@ -76,8 +95,39 @@ int wmain(int argc, wchar_t** argv) {
 
     const TrmlMod &can = mods()[mods().size() - 2], &cannot = mods().back();
     CHECK(can.name == L"Rows" && can.version == L"1.0" && can.author == L"TR Mod Loader" && !can.about.empty() && !can.unfit && can.error.empty());
-    CHECK(cannot.name == L"For another game" && cannot.version == L"3.1" && cannot.author == L"Someone" && cannot.unfit);
-    CHECK(mods()[0].rows.back().user == &cannot && !mods()[0].rows.back().enabled && mods()[0].rows[mods()[0].rows.size() - 2].enabled);
+    const bool other = look != 2;                       // (it is for II)
+    CHECK(cannot.name == L"For another game" && cannot.version == L"3.1" && cannot.author == L"Someone" && !cannot.unfit == !other);
+    CHECK(mods()[0].rows.back().user == &cannot && mods()[0].rows.back().enabled == !other && mods()[0].rows[mods()[0].rows.size() - 2].enabled);
+
+    // What a mod draws itself, in the letters and boxes of the game.
+    {
+        const auto draw = reinterpret_cast<int (*)(const TrmlFrame*)>(reinterpret_cast<void*>(GetProcAddress(files[1].dll, "rows_draw")));
+        CHECK(draw && names[1] == L"rows.dll");
+        std::vector<uint32_t> own(400 * 120);
+        TrmlFrame f = {};
+        f.size = sizeof f;
+        f.pixels = own.data();
+        f.w = 400;
+        f.h = 120;
+        shared[IFACE_GRAPHICS] = 1;                     // the new graphics: it could, but does not
+        CHECK(!game::classic() && draw(&f) == 0 && own[60 * 400 + 200] == 0);
+        shared[IFACE_GRAPHICS] = 0;
+        const int w = draw(&f);
+        CHECK(game::classic() == (look != 0) && (look ? w > 100 && w < 300 : w == 0));
+        if (look) {
+            // The box in its place and nothing around it; the selected one, black at its corners, lighter in its middle.
+            const auto at = [&](int x, int y) { return own[static_cast<size_t>(y) * 400 + x]; };
+            CHECK(!at(9, 60) && !at(390, 60) && !at(200, 9) && !at(200, 110) && at(10, 10) == 0xFF606060 && (at(12, 100) >> 24) == 200);
+            CHECK(at(20, 70) == 0xFF000000 && at(200, 70) >= 0xFFF8F8F8 && (at(200, 85) >> 24) == 255 && (at(200, 85) & 0xFFFFFF) > 0x100000);
+            // The text: as wide as it says, around the middle, its digits 20 high around y.
+            int l = 400, r = 0, t = 120, b = 0;
+            for (int y = 14; y < 68; ++y)
+                for (int x = 14; x < 386; ++x)
+                    if ((at(x, y) >> 24) == 255 && std::max({at(x, y) & 0xFF, at(x, y) >> 8 & 0xFF, at(x, y) >> 16 & 0xFF}) > 150) l = std::min(l, x), r = std::max(r, x), t = std::min(t, y), b = std::max(b, y);
+            CHECK(abs(l - (200 - w / 2)) <= 4 && abs(r - (200 + w / 2)) <= 6 && abs(t - 30) <= 3 && abs(b - 49) <= 5);
+            save_png(own.data(), 400, 120, L"own.png");
+        }
+    }
 
     for (const TrmlMod& m : mods()) CHECK(page_key(m) == (&m == &mods()[0] ? VK_F11 | TRML_SHIFT : 0));
     // Each page with a key of its own, one with a long name: it is beside the name in the list.
@@ -89,8 +139,8 @@ int wmain(int argc, wchar_t** argv) {
     std::set<std::wstring> seen;
     const std::vector<int> choices = lang_choices();
     // 4:3 is the narrowest there is; the text is as large as the height says.
-    const struct { int w, h; const wchar_t* tag; } sizes[] = {{1920, 1080, L""}, {1024, 768, L"_small"}};
-    std::vector<uint32_t> px(1920 * 1080);
+    const struct { int w, h; const wchar_t* tag; } sizes[] = {{1920, 1080, L""}, {1024, 768, L"_small"}, {2560, 1440, L"_large"}};
+    std::vector<uint32_t> px(2560 * 1440);
     for (int l = from; l < to_lang; ++l) {
         int insides = 0;                                // the pages in a page
         const char* const code = language(l).code;
@@ -117,13 +167,14 @@ int wmain(int argc, wchar_t** argv) {
         const auto walk = [&](const auto& self, const std::wstring& tag) -> void {
             const int first = m.view(true).sel;
             for (int k = 0;; ++k) {
-                View v = m.view(true);
+                View v = seen_now(m);
                 if (k && v.sel == first) break;
                 const int sel = v.sel;
                 if (v.screen == SCREEN_PAGE && tag.find(L"_in") == std::wstring::npos) v.direct = k == 1;   // (as opened by its key: "Close", not "Back")
                 CHECK(v.lang == l);
                 for (const auto& s : sizes) {
-                    if (k && s.w == 1920) continue;     // (the narrow one is the hard one)
+                    if (k && s.w != 1024) continue;     // (the narrow one is the hard one)
+                    if (s.w == 2560 && strcmp(code, "it")) continue;   // (for its pictures: the letters are not at a whole size)
                     cuts.clear();
                     CHECK(render(v, px.data(), s.w, s.h));
                     for (const std::wstring& c : cuts) seen.insert(wide(code) + L", " + v.title + L", " + std::to_wstring(s.h) + L": " + c);
@@ -154,7 +205,7 @@ int wmain(int argc, wchar_t** argv) {
                 m.nav(NAV_KEY);
                 CHECK(m.waiting());
                 cuts.clear();
-                CHECK(render(m.view(true), px.data(), 1024, 768));
+                CHECK(render(seen_now(m), px.data(), 1024, 768));
                 for (const std::wstring& c : cuts) seen.insert(wide(code) + L", hub, waiting: " + c);
                 save_png(px.data(), 1024, 768, (wide(code) + L"_hub_waiting.png").c_str());
                 m.key(VK_ESCAPE);
@@ -183,12 +234,12 @@ int wmain(int argc, wchar_t** argv) {
         Row& r = own.rows[static_cast<size_t>(find_row(own, "language"))];
         for (int v : {19, 20}) {
             r.value = v;
-            CHECK(render(m.view(true), px.data(), 1920, 1080));
+            CHECK(render(seen_now(m), px.data(), 1920, 1080));
             save_png(px.data(), 1920, 1080, (L"language_" + std::to_wstring(v) + L".png").c_str());
         }
         cuts.clear();                                   // (and what does not fit is noticed)
         r.label = std::wstring(80, L'w');
-        CHECK(render(m.view(true), px.data(), 1920, 1080) && !cuts.empty());
+        CHECK(render(seen_now(m), px.data(), 1920, 1080) && !cuts.empty());
     }
     const int result = finish();
     fflush(stdout);

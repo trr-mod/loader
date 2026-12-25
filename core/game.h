@@ -24,6 +24,7 @@ bool in_level();               // a level is being played (also while the menu h
 bool photo_mode();
 extern const uint8_t* shared;  // what the exe gives to `run`: its callbacks and settings, the same for the three games
 int language();                // the game's text language, an index into the list of lang.h; Windows's when it is not known
+bool classic();                // the old graphics are in use, and what they look like can be drawn (classic.h). Any thread.
 void hook_input();             // puts the input hook in place once the game has its table; the threads with windows, every tick
 
 HWND window();                 // the game's window, or null

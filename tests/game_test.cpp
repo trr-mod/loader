@@ -1,10 +1,13 @@
 // The hooks on a copy of the DLL of a game (1, 2, 3). Its code is not run: where a hook goes on into the game, the test has put a
 // few instructions of its own that return at once.
+#include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <vector>
 
 #include "../common/games.h"
 #include "../common/sha256.h"
+#include "../core/classic.h"
 #include "../core/game.h"
 #include "../core/input.h"
 #include "../core/keys.h"
@@ -43,8 +46,9 @@ static SHORT g_key = 0;
 static bool g_ctrl = false;
 static int g_presses = 0;
 
+// <game> <its folder>
 int main(int argc, char** argv) {
-    if (argc != 2 || !find_game(atoi(argv[1]))) return 2;
+    if (argc != 3 || !find_game(atoi(argv[1]))) return 2;
     const Game& g = *find_game(atoi(argv[1]));
     wchar_t path[MAX_PATH];
     GetFullPathNameW((L"..\\original" + std::to_wstring(g.number) + L".dll").c_str(), MAX_PATH, path, nullptr);
@@ -258,6 +262,43 @@ int main(int argc, char** argv) {
     CHECK(!game::covered() && !game::focused() && poll() == 0);
     g_input = 0b0001;
     CHECK(poll() == 0b0001);
+
+    // Its old graphics, for whoever draws: only if its letters are there too.
+    using namespace classic;
+    game::shared = table;                               // (as the launcher does)
+    CHECK(!game::classic());                            // (nobody has said where they are)
+    classic::from(g_dll, g, L"nowhere\\");
+    CHECK(!ready() && !game::classic());
+    classic::from(g_dll, g, wide(argv[2]) + L"\\TEX\\");
+    CHECK(ready() && game::classic());
+    table[IFACE_GRAPHICS] = 1;
+    CHECK(ready() && !game::classic());
+    table[IFACE_GRAPHICS] = 0;
+    CHECK(game::classic());
+    // A letter at any size: as large as asked for, on its line.
+    const float unit = g.number == 3 ? 14.f : 12.f;
+    const float one = width(L"0", unit);
+    CHECK(one > 5 && one < 14 && abs(width(L"0000", unit * 2.5f) - one * 10) < 0.1f && width(L"", 20) == 0);
+    for (const float digit : {unit, 20.f, 33.3f}) {
+        std::vector<uint32_t> px(100 * 100);
+        const Picture p = {px.data(), 100, 100};
+        write(p, L"0", 10, 80, digit, {0xFFFFFF, 0});
+        int top = 100, bottom = 0;
+        for (int i = 0; i < 100 * 100; ++i)
+            if ((px[i] >> 24) > 200) top = std::min(top, i / 100), bottom = std::max(bottom, i / 100);
+        const float dot = digit / unit, high = static_cast<float>(bottom - top + 1);   // (dot: one of its picture's; a digit has a line of shade too)
+        CHECK(std::fabs(static_cast<float>(bottom + 1 - 80)) <= dot + 0.5f && high >= digit - 1 && high <= digit + dot + 1);
+    }
+    // Partly or wholly outside the picture, very small, unknown letters: nothing is written elsewhere.
+    std::vector<uint32_t> all(300 * 100, 0x01010101);
+    const Picture p = {all.data() + 300 * 40, 300, 20};
+    for (const float x : {-1000.f, -30.f, 280.f, 1000.f})
+        for (const float y : {-500.f, 5.f, 30.f, 500.f}) write(p, L"M\u00E8\u0416\u30E9\u4E2D\uE000\u2191", x, y, 25, {0, 100}, 3), box(p, {static_cast<int>(x), static_cast<int>(y) - 20, 60, 40}, SELECTED, OWN, 255, 2);
+    write(p, L"tiny", 5, 10, 1, {0, 100});
+    bar(p, {-5, -5, 3, 3}, 2, OWN, false);
+    bool outside = false;
+    for (int i = 0; i < 300 * 100; ++i) outside |= (i < 300 * 40 || i >= 300 * 60) && all[i] != 0x01010101;
+    CHECK(!outside);
     printf("(%d bytes of the game's code changed)\n", changed);
     const int code = finish();
     fflush(stdout);

@@ -56,13 +56,32 @@ inline void log(const char* fmt, ...) {
 inline void show(const char* screen, bool on = true) { detail::host->show(detail::self, screen, on); }
 inline bool in_level() { return detail::host->in_level() != 0; }
 inline uint32_t game() { return detail::host->game(); }          // the one that runs: TRML_GAME_TR1...
-inline const TrmlTheme& theme() { return *trml_theme(game()); }     // the menu's colours in it
+inline bool classic() { return detail::host->classic() != 0; }    // with its old graphics (see trml.h); it can change at any time
+inline const TrmlTheme& theme() { return *trml_theme(game()); }     // the menu's colours in it, and those it has with the old graphics
+inline const TrmlTheme& classic_theme() { return *trml_classic_theme(game()); }
 inline uint8_t* game_base() { return detail::host->game_base(); }
 
 // The language now ("en", "it"...), and an English text of the mod in it, from its lang\*.txt (see trml.h). Only for what a
 // view draws, and for texts put together from pieces: the texts of the rows are given in English, the loader does the rest.
 inline const char* language() { return detail::host->language(); }
 inline const char* tr(const char* english) { return detail::host->text(detail::self, english); }
+
+// In the game's own letters, on what a view draws (TrmlHost.write, .box). Both return how wide the text is, 0 = it cannot be written.
+struct Style {
+    int digit;                          // how tall a digit is, in pixels
+    uint32_t colour = TRML_OWN + 100;   // one of classic_theme()
+    int align = TRML_LEFT;
+    int edge = 0;                       // of shade around it
+};
+inline int write(const TrmlFrame& f, const char* text, int x, int y, const Style& s) {   // y: the middle of its digits
+    const TrmlText t = {sizeof(TrmlText), text, x, y, s.digit, s.align, s.colour, s.edge};
+    return detail::host->write(&f, &t);
+}
+inline int written_width(const char* text, int digit) {
+    const TrmlText t = {sizeof(TrmlText), text, 0, 0, digit, TRML_LEFT, TRML_OWN + 100, 0};
+    return detail::host->write(nullptr, &t);
+}
+inline void box(const TrmlFrame& f, const TrmlRect& r, int kind = TRML_PANEL, int alpha = 200) { detail::host->box(&f, &r, kind, alpha); }
 
 // Another text for the page, under its title (the first one is Mod::page's): put together from pieces, as said in trml.h.
 inline void page_desc(const char* t) { detail::host->set_desc(detail::self, "", t); }

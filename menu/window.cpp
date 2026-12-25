@@ -131,7 +131,7 @@ HDC g_mem = nullptr;
 HBITMAP g_bmp = nullptr;
 void* g_bits = nullptr;
 int g_w = 0, g_h = 0, g_alpha = 0;
-bool g_visible = false;
+bool g_visible = false, g_classic = false;   // g_classic: as it was drawn (View)
 RECT g_rect = {};
 
 HBITMAP dib(int w, int h, void** bits) {
@@ -188,6 +188,7 @@ void draw_tick(bool focused) {
     const RECT r = {o.x, o.y, o.x + cr.right, o.y + cr.bottom};
     View v = g_menu.view(game::in_level());
     if (const uint32_t bit = game::bit()) v.game = bit;
+    v.classic = g_classic = game::classic();
     // Drawn only when what it shows has changed (a mod may change a text while the page is open).
     if ((!g_visible || !(v == shown) || !EqualRect(&r, &g_rect)) && cr.right > 0 && cr.bottom > 0 &&
         surface(cr.right, cr.bottom)) {
@@ -225,25 +226,25 @@ float g_px = 0, g_py = 0;                // the pointer, in the game window
 bool g_ptr_on = false, g_placed = false;
 
 void show_pointer(bool moved, ULONGLONG now) {
-    static int drawn = 0;
+    static int drawn = 0;                // its size, negative with the old graphics
     static ULONGLONG raised = 0;
     if (!g_ptr_on || !g_visible) {
         if (IsWindowVisible(g_ptr)) ShowWindow(g_ptr, SW_HIDE);
         return;
     }
     const int size = std::clamp(MulDiv(26, g_h, 1080), 18, 64);
-    if (size != drawn) {
+    if (const int now_drawn = g_classic ? -size : size; now_drawn != drawn) {
         void* bits = nullptr;
         HBITMAP b = dib(size, size, &bits);
         HDC mem = CreateCompatibleDC(nullptr);
-        if (b && render_pointer(bits, size)) {
+        if (b && render_pointer(bits, size, g_classic)) {
             HGDIOBJ old = SelectObject(mem, b);
             SIZE sz = {size, size};
             POINT src = {0, 0};
             BLENDFUNCTION bf = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
             UpdateLayeredWindow(g_ptr, nullptr, nullptr, &sz, mem, &src, 0, &bf, ULW_ALPHA);
             SelectObject(mem, old);
-            drawn = size;
+            drawn = now_drawn;
             moved = true;
         }
         if (b) DeleteObject(b);

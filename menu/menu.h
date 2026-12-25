@@ -34,6 +34,7 @@ struct View {
     int lang = 0;              // the language of its texts (core/lang.h)
     bool in_level = false;
     uint32_t game = TRML_GAME_TR1;   // whose colours it has
+    bool classic = false;      // and the look of its old graphics (core/classic.h, which is told which game it is)
     int accent = TRML_GOLD;
     std::wstring eyebrow, title, sub;
     std::vector<HubItem> hub;

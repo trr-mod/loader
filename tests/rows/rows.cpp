@@ -22,6 +22,17 @@ static void on_tick(int phase) {
     ticks_text.text(b);
 }
 
+// What a mod draws itself, for the pages test, which calls it by its name. Returns how wide the text is, 0 with the new graphics.
+extern "C" __declspec(dllexport) int rows_draw(const TrmlFrame* f) {
+    if (!trml::classic()) return 0;
+    const TrmlTheme& c = trml::classic_theme();
+    const char* const text = "Ctrl+M: \xE2\x86\x91 12";
+    trml::box(*f, {10, 10, f->w - 20, f->h - 20});
+    trml::box(*f, {20, f->h - 50, f->w - 40, 30}, TRML_SELECTED, 255);
+    const int w = trml::write(*f, text, f->w / 2, 40, {.digit = 20, .colour = c.title, .align = TRML_CENTRE, .edge = 2});
+    return w == trml::written_width(text, 20) ? w : -1;
+}
+
 bool mod_init(trml::Mod& mod) {
     mod.page("Rows", "One of every control", TRML_MOSS);
 

@@ -1,6 +1,8 @@
 // The menu's look, drawn with GDI+ (anti-aliased text, gradients, per-pixel alpha). Laid out on a 1920 x 1080 design,
 // scaled to the game window and centred, in the colours of the game (trml_theme): dark glass, fine lines, Palatino
-// Linotype headings, Segoe UI text. A page may be moss or crimson instead of the game's colour.
+// Linotype headings, Segoe UI text. A page may be moss or crimson instead of the game's colour. While the game is played with its old
+// graphics (View.classic) the same screens are made of its own letters, boxes and bars, pixel by pixel, without GDI+: what differs is in
+// the functions below that a letter, a box or a switch is drawn with, not in the screens.
 // The style and the drawing helpers come from Tomb Raider Remastered Remastered (src/menu_draw.cpp; linerec, MIT).
 #include "draw.h"
 
@@ -8,6 +10,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <optional>
 
 #include <objidl.h>
 namespace Gdiplus {
@@ -16,6 +19,7 @@ using std::min;
 }
 #include <gdiplus.h>
 
+#include "../core/classic.h"
 #include "../core/strings.h"
 
 namespace trml {
@@ -23,6 +27,7 @@ namespace {
 
 using namespace Gdiplus;
 
+bool g_classic = false;                  // View.classic of what is being painted
 bool g_started = false, g_ok = false;
 FontFamily* g_disp = nullptr;            // headings, and all else: of the language now
 FontFamily* g_body = nullptr;
@@ -75,30 +80,48 @@ Color mix(const Color& a, const Color& b, float t, int alpha = 255) {
     return C(m(a.GetR(), b.GetR()), m(a.GetG(), b.GetG()), m(a.GetB(), b.GetB()), alpha);
 }
 
-const Color kAlarm = C(240, 138, 128);      // a warning, in every game
+// A colour. The game's own letters can also have theirs, `own` parts of 100 as light (classic::Ink).
+struct Ink {
+    Color c;
+    int own = 0;
+    Ink(const Color& of) : c(of) {}
+    explicit Ink(uint32_t code) : c(C(code & 0xFFFFFF)), own(code & TRML_OWN ? static_cast<int>(code & 0xFFFF) : 0) {}
+    operator Color() const { return c; }
+};
+Ink between(const Ink& a, const Ink& b, float t) {
+    Ink i = mix(a.c, b.c, t);
+    if (a.own && b.own) i.own = static_cast<int>(a.own + (b.own - a.own) * t + 0.5f);
+    return i;
+}
+
+Ink alarm() { return g_classic ? C(0xFF7860) : C(240, 138, 128); }   // a warning, in every game
 
 struct Accent {
-    Color base, hi, dim;
+    Ink base, hi, dim;
+    classic::Tint tint = classic::OWN;
 };
 // The colours of the game whose menu is being painted.
 struct Theme {
     Accent own;
-    Color title, ink, bright, muted, faint, top, bottom;
-    Color row, value, note;                  // text in between ink and muted
+    Ink title, ink, bright, muted, faint;
+    Color top, bottom;
+    Ink row, value, note;                    // text in between ink and muted
     Color track, off, off_edge, off_knob;    // a slider's bar, a switch that is off
     float lift;                              // how much lighter red has to be to stand out: the more, the lighter the panel
     Theme() : Theme(*trml_theme(TRML_GAME_TR1)) {}
     explicit Theme(const TrmlTheme& t)
-        : own{C(t.base), C(t.hi), C(t.dim)}, title(C(t.title)), ink(C(t.ink)), bright(C(t.bright)), muted(C(t.muted)), faint(C(t.faint)),
-          top(C(t.top)), bottom(C(t.bottom)), row(mix(ink, muted, 0.29f)), value(mix(ink, muted, 0.51f)), note(mix(ink, muted, 0.57f)),
+        : own{Ink(t.base), Ink(t.hi), Ink(t.dim)}, title(t.title), ink(t.ink), bright(t.bright), muted(t.muted), faint(t.faint),
+          top(C(t.top)), bottom(C(t.bottom)), row(between(ink, muted, 0.29f)), value(between(ink, muted, 0.51f)), note(between(ink, muted, 0.57f)),
           track(mix(faint, bottom, 0.37f)), off(mix(top, faint, 0.24f)), off_edge(mix(top, faint, 0.70f)), off_knob(mix(faint, muted, 0.40f)),
           lift(std::clamp((top.GetR() + top.GetG() + top.GetB() - 56) / 180.0f, 0.0f, 0.75f)) {}
 };
 Theme g_theme;
 
 Accent accent_of(int a) {
+    if (a == TRML_MOSS && g_classic) return {C(0xC8E080), C(0xE4F4B0), C(0x606838), classic::MOSS};
+    if (a == TRML_CRIMSON && g_classic) return {C(0xFF9878), C(0xFFC8B0), C(0x703830), classic::CRIMSON};
     if (a == TRML_MOSS) return {C(169, 196, 98), C(206, 226, 150), C(84, 102, 50)};
-    if (a == TRML_CRIMSON) return {mix(C(192, 80, 74), kAlarm, g_theme.lift), mix(kAlarm, g_theme.bright, g_theme.lift * 0.4f), C(110, 46, 42)};
+    if (a == TRML_CRIMSON) return {mix(C(192, 80, 74), alarm(), g_theme.lift), mix(alarm(), g_theme.bright, g_theme.lift * 0.4f), C(110, 46, 42)};
     return g_theme.own;
 }
 
@@ -115,7 +138,8 @@ void add_hit(const RectF& r, int what, int index = -1, int part = PART_ROW, floa
 }
 
 struct Ctx {
-    Graphics* g;
+    Graphics* g;                             // null for the classic look, which is drawn on `to`
+    classic::Picture to;
     float s, ox, oy;
     int w, h;
     float X(float x) const { return ox + x * s; }
@@ -132,24 +156,41 @@ const StringFormat* fmt() {
     return f;
 }
 
-float text_w(const Ctx& c, const wchar_t* s, const Font& f) {
+// A typeface, and how large. The game has one, a little wider: its letters are a little smaller for that.
+struct Face {
+    std::optional<Font> of;
+    float px;
+    Face(const FontFamily* family, float size) : px(size) {
+        if (!g_classic) of.emplace(family, size, FontStyleRegular, UnitPixel);
+    }
+    float digit() const { return px * 0.65f; }
+    float line() const { return px * 1.07f; }   // from the top to the line the letters stand on
+};
+
+float text_w(const Ctx& c, const wchar_t* s, const Face& f) {
+    if (g_classic) return classic::width(s, f.digit());
     RectF r;
-    c.g->MeasureString(s, -1, &f, PointF(0, 0), fmt(), &r);
+    c.g->MeasureString(s, -1, &*f.of, PointF(0, 0), fmt(), &r);
     return r.Width;
 }
 
 // align: 0 left, 1 centre, 2 right of x. y is the top of the line.
-float text(const Ctx& c, const wchar_t* s, const Font& f, const Color& col, float x, float y, int align = 0) {
+float text(const Ctx& c, const wchar_t* s, const Face& f, const Ink& ink, float x, float y, int align = 0) {
     const float w = text_w(c, s, f);
     if (align == 1) x -= w / 2;
     else if (align == 2) x -= w;
-    SolidBrush b(col);
-    c.g->DrawString(s, -1, &f, PointF(x, y), fmt(), &b);
+    if (g_classic) {
+        classic::write(c.to, s, x, y + f.line(), f.digit(), {ink.c.GetValue() & 0xFFFFFF, ink.own});
+        return x + w;
+    }
+    SolidBrush b(ink);
+    c.g->DrawString(s, -1, &*f.of, PointF(x, y), fmt(), &b);
     return x + w;
 }
 
-// Letter-spaced capitals (the eyebrows and group headers): `em` of the font size between letters.
-float spaced_w(const Ctx& c, const wchar_t* s, const Font& f, float gap) {
+// Letter-spaced capitals (the eyebrows and group headers): `em` of the font size between letters. The game's own letters are not spaced.
+float spaced_w(const Ctx& c, const wchar_t* s, const Face& f, float gap) {
+    if (g_classic) return text_w(c, s, f);
     float w = 0;
     const size_t n = wcslen(s);
     for (size_t i = 0; i < n; ++i) {
@@ -159,15 +200,16 @@ float spaced_w(const Ctx& c, const wchar_t* s, const Font& f, float gap) {
     return w;
 }
 
-float spaced(const Ctx& c, const wchar_t* s, const Font& f, const Color& col, float x, float y, float gap, int align = 0) {
+float spaced(const Ctx& c, const wchar_t* s, const Face& f, const Ink& ink, float x, float y, float gap, int align = 0) {
+    if (g_classic) return text(c, s, f, ink, x, y, align) + gap;
     const float w = spaced_w(c, s, f, gap);
     if (align == 1) x -= w / 2;
     else if (align == 2) x -= w;
-    SolidBrush b(col);
+    SolidBrush b(ink);
     const size_t n = wcslen(s);
     for (size_t i = 0; i < n; ++i) {
         const wchar_t ch[2] = {s[i], 0};
-        c.g->DrawString(ch, 1, &f, PointF(x, y), fmt(), &b);
+        c.g->DrawString(ch, 1, &*f.of, PointF(x, y), fmt(), &b);
         x += text_w(c, ch, f) + gap;
     }
     return x;
@@ -175,7 +217,7 @@ float spaced(const Ctx& c, const wchar_t* s, const Font& f, const Color& col, fl
 
 // The lines of a word-wrapped paragraph. Japanese and Chinese may go on in the next line after any letter, but not before a
 // full stop, a comma or a closing bracket.
-std::vector<std::wstring> lines_of(const Ctx& c, const wchar_t* s, const Font& f, float maxw) {
+std::vector<std::wstring> lines_of(const Ctx& c, const wchar_t* s, const Face& f, float maxw) {
     std::vector<std::wstring> lines;
     std::wstring line, word;
     bool space = false;                  // before the word
@@ -216,15 +258,24 @@ std::vector<std::wstring> lines_of(const Ctx& c, const wchar_t* s, const Font& f
 }
 
 // Draws them; returns the y below the last one.
-float wrap(const Ctx& c, const wchar_t* s, const Font& f, const Color& col, float x, float y, float maxw, float lineh) {
+float wrap(const Ctx& c, const wchar_t* s, const Face& f, const Ink& ink, float x, float y, float maxw, float lineh) {
     for (const std::wstring& line : lines_of(c, s, f, maxw)) {
-        text(c, line.c_str(), f, col, x, y);
+        text(c, line.c_str(), f, ink, x, y);
         y += lineh;
     }
     return y;
 }
 
+classic::Rect whole(const RectF& r) {        // in whole pixels, one at least
+    const int x = static_cast<int>(std::lround(r.X)), y = static_cast<int>(std::lround(r.Y));
+    return {x, y, std::max(1, static_cast<int>(std::lround(r.X + r.Width)) - x), std::max(1, static_cast<int>(std::lround(r.Y + r.Height)) - y)};
+}
+
 void fill(const Ctx& c, const RectF& r, const Color& col) {
+    if (g_classic) {
+        classic::fill(c.to, whole(r), col.GetValue() & 0xFFFFFF, col.GetA());
+        return;
+    }
     SolidBrush b(col);
     c.g->FillRectangle(&b, r);
 }
@@ -237,6 +288,12 @@ void vgrad(const Ctx& c, const RectF& r, const Color& top, const Color& bottom) 
 // A horizontal hairline that fades out at both ends.
 void hrule(const Ctx& c, float x, float y, float w, const Color& mid, const Color& side) {
     const float t = c.L(1) < 1 ? 1 : c.L(1);
+    if (g_classic) {
+        const float line = static_cast<float>(classic::line_width(c.h));
+        fill(c, RectF(x, y, w, line), C(0x808080));
+        fill(c, RectF(x, y + line, w, line), C(0x202020));
+        return;
+    }
     LinearGradientBrush b(PointF(x - 1, y), PointF(x + w + 1, y), C(0, 0, 0, 0), C(0, 0, 0, 0));
     const Color cols[5] = {with_alpha(side, 0), side, mid, side, with_alpha(side, 0)};
     const REAL pos[5] = {0.0f, 0.2f, 0.5f, 0.8f, 1.0f};
@@ -278,9 +335,67 @@ void pill_path(GraphicsPath* p, float x, float y, float w, float h) {
     p->CloseFigure();
 }
 
+// The panel of a screen; the box around its title, x to x + w, with the text at y as text() has it; what is selected in it.
+void panel_box(const Ctx& c, const RectF& r, const Accent& ac, bool hub) {
+    if (g_classic) {
+        // The games' panels are half transparent, over what they darken. (Those of II and III as light as they are would hide the letters.)
+        const bool light = g_theme.top.GetG() > 0;
+        if (light) classic::fill(c.to, whole(r), 0, 190);
+        classic::box(c.to, whole(r), classic::PANEL, ac.tint, light ? 150 : 222, classic::line_width(c.h));
+        return;
+    }
+    if (hub) shadow(c, r, 170, 8, c.L(7));
+    else shadow(c, r, 150, 6, c.L(6));
+    vgrad(c, r, with_alpha(g_theme.top, hub ? 238 : 236), with_alpha(g_theme.bottom, hub ? 240 : 238));
+    frame(c, r, with_alpha(ac.base, hub ? 115 : 130), c.L(1));
+    corners(c, r, ac.hi, c.L(hub ? 22.0f : 20.0f), c.L(2));
+}
+void title(const Ctx& c, const std::wstring& s, const Face& f, const Accent& ac, float x, float y, float w) {
+    if (g_classic) {
+        const RectF r(x, y + f.px * 0.1f, w, f.px * 1.15f);
+        classic::box(c.to, whole(r), classic::TITLE, ac.tint, 255, classic::line_width(c.h));
+        text(c, s.c_str(), f, g_theme.title, x + w / 2, r.Y + (r.Height + f.digit()) / 2 - f.line(), 1);
+        return;
+    }
+    text(c, s.c_str(), f, g_theme.title, x, y);
+}
+void selection(const Ctx& c, const RectF& r, const Accent& ac, bool hub) {
+    if (g_classic) {
+        classic::box(c.to, whole(r), classic::SELECTED, ac.tint, 255, classic::line_width(c.h));
+        return;
+    }
+    LinearGradientBrush b(PointF(r.X - 1, r.Y), PointF(r.X + r.Width + 1, r.Y), with_alpha(ac.base, hub ? 72 : 70), with_alpha(ac.base, hub ? 6 : 8));
+    c.g->FillRectangle(&b, r);
+    if (!hub) return fill(c, RectF(r.X, r.Y, c.L(3), r.Height), ac.hi);
+    frame(c, r, with_alpha(ac.base, 130), c.L(1));
+    corners(c, r, ac.hi, c.L(14), c.L(2));
+}
+
+// Around the name of a key, or the text of a button. back: 0..255, how much it is filled; strong: in the colour of what is selected.
+void cap(const Ctx& c, const RectF& r, const Accent& ac, int back, const Color& edge, bool strong) {
+    if (g_classic) {
+        const classic::Rect in = whole(r);
+        const int line = classic::line_width(c.h);
+        if (back > 100) return classic::box(c.to, in, classic::TITLE, ac.tint, 255, line), classic::frame(c.to, in, classic::SELECTED, ac.tint, line);
+        classic::fill(c.to, in, 0, 130);
+        return classic::frame(c.to, in, strong ? classic::SELECTED : classic::PANEL, ac.tint, line);
+    }
+    if (back) fill(c, r, with_alpha(ac.base, back));
+    frame(c, r, edge, c.L(1));
+}
+
 // A switch, 50 x 24 at the design size, in the page's colour.
 void switch_(const Ctx& c, float x, float y, bool on, const Accent& ac, bool dim) {
     const float w = c.L(50), h = c.L(24), k = c.L(16);
+    if (g_classic) {
+        const float t = c.L(2);
+        classic::bar(c.to, whole(RectF(x, y + t, w, h - 2 * t)), on ? 1.f : 0.f, ac.tint, dim);
+        const classic::Rect k0 = whole(RectF(on ? x + w - c.L(20) : x, y, c.L(20), h));
+        const int e = classic::line_width(c.h);
+        classic::fill(c.to, k0, dim ? 0x101010 : 0x303030, 255);   // raised: the light comes from the upper left
+        classic::fill(c.to, {k0.x, k0.y, k0.w - e, k0.h - e}, dim ? 0x484848 : 0xC8C8C8, 255);
+        return classic::fill(c.to, {k0.x + e, k0.y + e, k0.w - 2 * e, k0.h - 2 * e}, dim ? 0x303030 : 0x808080, 255);
+    }
     const int a = dim ? 90 : 255;
     GraphicsPath p;
     pill_path(&p, x, y, w, h);
@@ -306,6 +421,15 @@ void dot(const Ctx& c, float cx, float cy, float r, const Color& col) {
     c.g->FillEllipse(&b, cx - r, cy - r, 2 * r, 2 * r);
 }
 
+// A slider's bar, w wide around the middle line y, `part` of 1 full.
+void track(const Ctx& c, float x, float y, float w, float part, const Accent& ac, bool enabled, bool sel) {
+    if (g_classic) return classic::bar(c.to, whole(RectF(x, y - c.L(9), w, c.L(18))), part, ac.tint, !enabled);
+    const float top = y - c.L(1.5f);
+    fill(c, RectF(x, top, w, c.L(3)), g_theme.track);
+    fill(c, RectF(x, top, w * part, c.L(3)), !enabled ? g_theme.faint : sel ? ac.hi : ac.base);
+    dot(c, x + w * part, y, c.L(sel ? 7.0f : 5.5f), !enabled ? g_theme.faint : sel ? ac.hi : g_theme.value);
+}
+
 bool has_symbol(const wchar_t* s) {
     for (; *s; ++s)
         if (*s >= 0x2000) return true;
@@ -320,13 +444,12 @@ struct KeyHint {
 // "Key  what    Key  what" on one line; right: it ends at x.
 // Returns its other end.
 float keyline(const Ctx& c, const std::vector<KeyHint>& parts, float x, float y, bool right, const Accent& ac, float size) {
-    Font body(g_body, c.L(size), FontStyleRegular, UnitPixel);
-    Font disp(g_disp, c.L(size), FontStyleRegular, UnitPixel);
-    const float gap = c.L(size * 0.5f), between = c.L(size * 1.4f);
-    auto font = [&](const wchar_t* k) -> const Font& { return has_symbol(k) ? body : disp; };
+    const Face body(g_body, c.L(size)), disp(g_disp, c.L(size));
+    const float gap = c.L(size * 0.5f), apart = c.L(size * 1.4f);
+    auto font = [&](const wchar_t* k) -> const Face& { return has_symbol(k) ? body : disp; };
     if (right) {
         for (const KeyHint& p : parts) x -= text_w(c, p.key, font(p.key)) + gap + text_w(c, p.what.c_str(), body);
-        x -= between * (parts.size() - 1);
+        x -= apart * (parts.size() - 1);
     }
     const float start = x;
     for (const KeyHint& p : parts) {
@@ -334,13 +457,13 @@ float keyline(const Ctx& c, const std::vector<KeyHint>& parts, float x, float y,
         x = text(c, p.key, font(p.key), ac.base, x, y) + gap;
         x = text(c, p.what.c_str(), body, g_theme.muted, x, y);
         if (p.nav >= 0) add_hit(RectF(x0 - c.L(6), y - c.L(6), x - x0 + c.L(12), c.L(size * 1.9f)), HIT_NAV, p.nav);
-        x += between;
+        x += apart;
     }
-    return right ? start : x - between;
+    return right ? start : x - apart;
 }
 
 // s cut to fit maxw: from the front (an address, a path: its end matters) or from the back, with an ellipsis.
-std::wstring fit(const Ctx& c, const wchar_t* s, const Font& f, float maxw, bool keep_end) {
+std::wstring fit(const Ctx& c, const wchar_t* s, const Face& f, float maxw, bool keep_end) {
     std::wstring t = s;
     if (text_w(c, t.c_str(), f) <= maxw) return t;
     cut(L"too long", t);
@@ -370,7 +493,10 @@ void veil_radial(uint32_t* px, int w, int h, int centre_a, int edge_a) {
 
 // ---------------------------------------------------------------- the list of pages
 
-constexpr float kHubX = 520, kHubW = 880, kHubTop = 104;
+// The letters of the old games are wider: with them the panels are too.
+float hub_w() { return g_classic ? 960 : 880; }
+float hub_x() { return (1920 - hub_w()) / 2; }
+constexpr float kHubTop = 104;
 constexpr float kHubRowsTop = kHubTop + 206, kHubRowH = 86, kHubGap = 16;
 constexpr int kHubShown = 7;   // more than that scrolls
 
@@ -405,19 +531,16 @@ HubKeys hub_keys(const View& v) {
 void hub_bg(const Ctx& c, const View& v) {
     const HubLayout l = hub_layout(v);
     const Accent ac = g_theme.own;
-    const RectF panel(c.X(kHubX), c.Y(kHubTop), c.L(kHubW), c.L(l.end + 84 - kHubTop));
-    shadow(c, panel, 170, 8, c.L(7));
-    vgrad(c, panel, with_alpha(g_theme.top, 238), with_alpha(g_theme.bottom, 240));
-    frame(c, panel, with_alpha(ac.base, 115), c.L(1));
-    corners(c, panel, ac.hi, c.L(22), c.L(2));
+    const RectF panel(c.X(hub_x()), c.Y(kHubTop), c.L(hub_w()), c.L(l.end + 84 - kHubTop));
+    panel_box(c, panel, ac, true);
     add_hit(panel, HIT_PANEL);
-    Font eyebrow(g_disp, c.L(21), FontStyleRegular, UnitPixel);
-    Font h1(g_disp, c.L(54), FontStyleRegular, UnitPixel);
-    Font sub(g_body, c.L(19), FontStyleRegular, UnitPixel);
-    Font ver(g_body, c.L(15), FontStyleRegular, UnitPixel);
-    const float x0 = kHubX + 56, x1 = kHubX + kHubW - 56;
+    const Face eyebrow(g_disp, c.L(21));
+    const Face h1(g_disp, c.L(54));
+    const Face sub(g_body, c.L(19));
+    const Face ver(g_body, c.L(15));
+    const float x0 = hub_x() + 56, x1 = hub_x() + hub_w() - 56;
     spaced(c, v.eyebrow.c_str(), eyebrow, ac.base, c.X(x0), c.Y(kHubTop + 42), c.L(21 * 0.42f));
-    text(c, v.title.c_str(), h1, g_theme.title, c.X(x0), c.Y(kHubTop + 72));
+    title(c, v.title, h1, ac, c.X(x0), c.Y(kHubTop + 72), c.L(x1 - x0));
     text(c, L"v" TRML_VERSION, ver, g_theme.faint, c.X(x1), c.Y(kHubTop + 46), 2);
     text(c, fit(c, v.sub.c_str(), sub, c.L(x1 - x0), false).c_str(), sub, g_theme.muted, c.X(x0), c.Y(kHubTop + 146));
     hrule(c, c.X(x0), c.Y(kHubTop + 188), c.L(x1 - x0), ac.base, ac.dim);
@@ -435,12 +558,12 @@ void hub_bg(const Ctx& c, const View& v) {
 
 void hub_fg(const Ctx& c, const View& v) {
     const HubLayout l = hub_layout(v);
-    Font name(g_disp, c.L(34), FontStyleRegular, UnitPixel);
-    Font desc(g_body, c.L(19), FontStyleRegular, UnitPixel);
-    Font badge(g_body, c.L(15), FontStyleRegular, UnitPixel);
-    Font chevron(g_disp, c.L(40), FontStyleRegular, UnitPixel);
-    Font arrow(g_body, c.L(15), FontStyleRegular, UnitPixel);
-    const float x0 = kHubX + 40, x1 = kHubX + kHubW - 40;
+    const Face name(g_disp, c.L(34));
+    const Face desc(g_body, c.L(19));
+    const Face badge(g_body, c.L(15));
+    const Face chevron(g_disp, c.L(40));
+    const Face arrow(g_body, c.L(15));
+    const float x0 = hub_x() + 40, x1 = hub_x() + hub_w() - 40;
     if (l.first > 0) text(c, L"\u25B2", arrow, g_theme.faint, c.X(x1 + 24), c.Y(kHubRowsTop + 6), 2);
     if (l.last < static_cast<int>(v.hub.size())) text(c, L"\u25BC", arrow, g_theme.faint, c.X(x1 + 24), c.Y(l.end - 28), 2);
     for (int i = l.first; i < l.last; ++i) {
@@ -450,14 +573,8 @@ void hub_fg(const Ctx& c, const View& v) {
         const RectF box(c.X(x0), c.Y(y + 3), c.L(x1 - x0), c.L(kHubRowH - 6));
         add_hit(box, HIT_ITEM, i);
         const bool sel = v.sel == i;
-        if (sel) {
-            LinearGradientBrush b(PointF(box.X - 1, box.Y), PointF(box.X + box.Width + 1, box.Y), with_alpha(a.base, 72),
-                                  with_alpha(a.base, 6));
-            c.g->FillRectangle(&b, box);
-            frame(c, box, with_alpha(a.base, 130), c.L(1));
-            corners(c, box, a.hi, c.L(14), c.L(2));
-        }
-        fill(c, RectF(box.X, box.Y, c.L(sel ? 4.0f : 3.0f), box.Height), sel ? a.hi : with_alpha(a.base, 150));
+        if (sel) selection(c, box, a, true);
+        if (!g_classic) fill(c, RectF(box.X, box.Y, c.L(sel ? 4.0f : 3.0f), box.Height), sel ? a.hi.c : with_alpha(a.base, 150));
         const float tx = c.X(x0 + 28);
         text(c, L"\u203A", chevron, sel ? a.hi : g_theme.faint, c.X(x1 - 22), c.Y(y + 14), 2);
         const float sw = r.status.empty() ? 0 : text_w(c, r.status.c_str(), desc) + c.L(20);
@@ -467,25 +584,25 @@ void hub_fg(const Ctx& c, const View& v) {
         const float end = text(c, n.c_str(), name, sel ? g_theme.bright : g_theme.row, tx, c.Y(y + 12));
         if (kw > 0) {   // the key that opens it, in a small frame
             const RectF kb(end + c.L(16), c.Y(y + 24), kw, c.L(24));
-            if (r.waiting) fill(c, kb, with_alpha(a.base, 150));
-            frame(c, kb, r.waiting ? a.hi : sel ? a.base : with_alpha(a.base, 110), c.L(1));
-            text(c, r.key.c_str(), badge, r.waiting ? g_theme.bright : sel ? a.hi : with_alpha(a.base, 210), kb.X + kw / 2, kb.Y + c.L(1), 1);
+            cap(c, kb, a, r.waiting ? 150 : 0, r.waiting ? a.hi.c : sel ? a.base.c : with_alpha(a.base, 110), r.waiting);
+            text(c, r.key.c_str(), badge, r.waiting ? g_theme.bright : sel ? a.hi : Ink(with_alpha(a.base, 210)), kb.X + kw / 2, kb.Y + c.L(1), 1);
         }
         const std::wstring d = fit(c, (r.warn.empty() ? r.desc : r.warn).c_str(), desc, c.L(x1 - x0 - 28 - 70), false);
-        text(c, d.c_str(), desc, !r.warn.empty() ? kAlarm : sel ? g_theme.row : g_theme.muted, tx, c.Y(y + 54));
+        text(c, d.c_str(), desc, !r.warn.empty() ? alarm() : sel ? g_theme.row : g_theme.muted, tx, c.Y(y + 54));
     }
 }
 
 // ---------------------------------------------------------------- a mod's page
 // A narrow panel on the left, so the game behind shows what a change does. Rows that do not fit scroll.
 
-constexpr float kPageX = 96, kPageW = 660, kPageTop = 40, kPageIn = 40;
+float page_w() { return g_classic ? 720 : 660; }
+constexpr float kPageX = 96, kPageTop = 40, kPageIn = 40;
 constexpr float kSubSize = 18, kSubH = 22;    // the page's own text under its title: its letters, each of its lines
 constexpr size_t kSubMost = 4;
 constexpr float kRowH = 30, kRowsTop = kPageTop + 184, kRowsEnd = 900;   // (the top: with one line of that text)
 constexpr float kFoot = 118;    // the description, above the keys line
 constexpr float kFootBare = 14; // without one
-constexpr float kBarX = kPageX + 330, kBarW = 190;
+constexpr float kBarW = 190, kBarIn = 330;   // a slider's bar: how wide, how far from the panel's right side it begins
 
 struct PageLayout {
     std::vector<std::wstring> sub;
@@ -496,7 +613,7 @@ struct PageLayout {
 bool bare(const View& v) { return v.desc.empty() && v.warn.empty(); }   // nothing to say about the selected row
 PageLayout page_layout(const Ctx& c, const View& v) {
     PageLayout l;
-    l.sub = lines_of(c, v.sub.c_str(), Font(g_body, c.L(kSubSize), FontStyleRegular, UnitPixel), c.L(kPageW - 2 * kPageIn));
+    l.sub = lines_of(c, v.sub.c_str(), Face(g_body, c.L(kSubSize)), c.L(page_w() - 2 * kPageIn));
     if (l.sub.size() > kSubMost) {
         cut(L"too many lines", v.sub);
         l.sub.resize(kSubMost);
@@ -532,19 +649,16 @@ bool movable(const View& v) {   // the selected row
 void page_bg(const Ctx& c, const View& v) {
     const Accent ac = accent_of(v.accent);
     const PageLayout l = page_layout(c, v);
-    const RectF panel(c.X(kPageX), c.Y(kPageTop), c.L(kPageW), c.L(l.foot + 56 - kPageTop));
-    shadow(c, panel, 150, 6, c.L(6));
-    vgrad(c, panel, with_alpha(g_theme.top, 236), with_alpha(g_theme.bottom, 238));
-    frame(c, panel, with_alpha(ac.base, 130), c.L(1));
-    corners(c, panel, ac.hi, c.L(20), c.L(2));
+    const RectF panel(c.X(kPageX), c.Y(kPageTop), c.L(page_w()), c.L(l.foot + 56 - kPageTop));
+    panel_box(c, panel, ac, false);
     add_hit(panel, HIT_PANEL);
-    Font eyebrow(g_disp, c.L(19), FontStyleRegular, UnitPixel);
-    Font h1(g_disp, c.L(42), FontStyleRegular, UnitPixel);
-    Font sub(g_body, c.L(kSubSize), FontStyleRegular, UnitPixel);
-    const float x0 = c.X(kPageX + kPageIn), w = c.L(kPageW - 2 * kPageIn);
+    const Face eyebrow(g_disp, c.L(19));
+    const Face h1(g_disp, c.L(42));
+    const Face sub(g_body, c.L(kSubSize));
+    const float x0 = c.X(kPageX + kPageIn), w = c.L(page_w() - 2 * kPageIn);
     const float gap = c.L(19 * 0.42f);
     if (spaced(c, v.eyebrow.c_str(), eyebrow, ac.base, x0, c.Y(kPageTop + 34), gap) > x0 + w + gap) cut(L"too long", v.eyebrow);
-    text(c, fit(c, v.title.c_str(), h1, w, false).c_str(), h1, g_theme.title, x0, c.Y(kPageTop + 60));
+    title(c, fit(c, v.title.c_str(), h1, w - (g_classic ? c.L(24) : 0), false), h1, ac, x0, c.Y(kPageTop + 60), w);
     for (size_t i = 0; i < l.sub.size(); ++i)
         text(c, fit(c, l.sub[i].c_str(), sub, w, false).c_str(), sub, g_theme.muted, x0, c.Y(kPageTop + 124 + kSubH * i));
     hrule(c, x0, c.Y(l.top - 20), w, ac.base, ac.dim);
@@ -560,11 +674,11 @@ void page_bg(const Ctx& c, const View& v) {
 void page_fg(const Ctx& c, const View& v) {
     const Accent ac = accent_of(v.accent);
     const PageLayout l = page_layout(c, v);
-    Font label(g_body, c.L(20), FontStyleRegular, UnitPixel);
-    Font val(g_body, c.L(18), FontStyleRegular, UnitPixel);
-    Font head(g_disp, c.L(17), FontStyleRegular, UnitPixel);
-    Font arrow(g_body, c.L(15), FontStyleRegular, UnitPixel);
-    const float x0 = kPageX + kPageIn, x1 = kPageX + kPageW - kPageIn;
+    const Face label(g_body, c.L(20));
+    const Face val(g_body, c.L(18));
+    const Face head(g_disp, c.L(17));
+    const Face arrow(g_body, c.L(15));
+    const float x0 = kPageX + kPageIn, x1 = kPageX + page_w() - kPageIn;
     const float tx = c.X(x0 + 16), right = x1 - 16;
     const size_t n = v.rows.size();
     if (l.scroll > 0) text(c, L"\u25B2", arrow, g_theme.faint, c.X(x1 + 24), c.Y(l.top + 4), 2);
@@ -580,16 +694,11 @@ void page_fg(const Ctx& c, const View& v) {
         }
         const RectF box(c.X(x0), c.Y(y), c.L(x1 - x0), c.L(kRowH));
         const bool sel = v.sel == idx;
-        if (sel) {
-            LinearGradientBrush b(PointF(box.X - 1, box.Y), PointF(box.X + box.Width + 1, box.Y), with_alpha(ac.base, 70),
-                                  with_alpha(ac.base, 8));
-            c.g->FillRectangle(&b, box);
-            fill(c, RectF(box.X, box.Y, c.L(3), box.Height), ac.hi);
-        }
+        if (sel) selection(c, box, ac, false);
         add_hit(box, HIT_ITEM, idx);
-        const Color ink = !r.enabled ? g_theme.faint : sel ? g_theme.bright : g_theme.row;
-        const Color vc = !r.enabled ? g_theme.faint : sel ? ac.hi : g_theme.value;
-        const Color soft = r.enabled && sel ? ac.hi : g_theme.faint;
+        const Ink ink = !r.enabled ? g_theme.faint : sel ? g_theme.bright : g_theme.row;
+        const Ink vc = !r.enabled ? g_theme.faint : sel ? ac.hi : g_theme.value;
+        const Ink soft = r.enabled && sel ? ac.hi : g_theme.faint;
         const float vy = c.Y(y + 3), xr = c.X(right);
         float left = xr;   // where the value begins: the label stops before it
         if (r.kind == TRML_TOGGLE) {
@@ -615,12 +724,9 @@ void page_fg(const Ctx& c, const View& v) {
             add_hit(RectF(left - c.L(8), box.Y, mid - left + c.L(8), box.Height), HIT_ITEM, idx, PART_LESS);
             add_hit(RectF(mid, box.Y, c.X(right + 16) - mid, box.Height), HIT_ITEM, idx, PART_MORE);
         } else if (r.kind == TRML_SLIDER) {
-            const float bx = c.X(kBarX), bw = c.L(kBarW), by = c.Y(y + 14);
+            const float bx = c.X(kPageX + page_w() - kBarIn), bw = c.L(kBarW);
             left = bx;
-            const float f = std::clamp(r.frac, 0.0f, 1.0f);
-            fill(c, RectF(bx, by, bw, c.L(3)), g_theme.track);
-            fill(c, RectF(bx, by, bw * f, c.L(3)), !r.enabled ? g_theme.faint : sel ? ac.hi : ac.base);
-            dot(c, bx + bw * f, by + c.L(1.5f), c.L(sel ? 7.0f : 5.5f), vc);
+            track(c, bx, c.Y(y + 15.5f), bw, std::clamp(r.frac, 0.0f, 1.0f), ac, r.enabled, sel);
             text(c, r.value.c_str(), val, vc, xr, vy, 2);
             add_hit(RectF(bx - c.L(10), box.Y, bw + c.L(20), box.Height), HIT_ITEM, idx, PART_BAR, bx, bx + bw);
         } else if (r.kind == TRML_KEY || r.kind == TRML_BUTTON) {
@@ -629,8 +735,7 @@ void page_fg(const Ctx& c, const View& v) {
             const RectF b(c.X(right) - bw, c.Y(y + 2), bw, c.L(kRowH - 4));
             left = b.X;
             const int strong = r.waiting ? 150 : r.kind == TRML_BUTTON ? (sel ? 110 : 34) : 0;
-            if (strong && r.enabled) fill(c, b, with_alpha(ac.base, strong));
-            frame(c, b, !r.enabled ? g_theme.faint : r.waiting || sel ? ac.hi : with_alpha(ac.base, 120), c.L(1));
+            cap(c, b, ac, r.enabled ? strong : 0, !r.enabled ? g_theme.faint.c : r.waiting || sel ? ac.hi.c : with_alpha(ac.base, 120), r.enabled && (r.waiting || sel));
             text(c, t.c_str(), val, r.waiting ? g_theme.bright : vc, b.X + bw / 2, vy, 1);
         } else if (r.kind == TRML_PAGE) {
             left = text(c, L"\u203A", val, soft, xr, vy, 2);
@@ -641,11 +746,11 @@ void page_fg(const Ctx& c, const View& v) {
         }
         text(c, fit(c, r.label.c_str(), label, left - tx - c.L(16), false).c_str(), label, ink, tx, c.Y(y + 1));
     }
-    Font desc(g_body, c.L(17), FontStyleRegular, UnitPixel);
+    const Face desc(g_body, c.L(17));
     float dy = c.Y(l.end + 22);
     const float w = c.L(x1 - x0);
     if (!v.desc.empty()) dy = wrap(c, v.desc.c_str(), desc, g_theme.note, c.X(x0), dy, w, c.L(25));
-    if (!v.warn.empty()) dy = wrap(c, v.warn.c_str(), desc, kAlarm, c.X(x0), dy, w, c.L(25));
+    if (!v.warn.empty()) dy = wrap(c, v.warn.c_str(), desc, alarm(), c.X(x0), dy, w, c.L(25));
     if (dy > c.Y(l.foot + 8)) cut(L"too many lines", v.desc + v.warn);
 }
 
@@ -669,8 +774,8 @@ void setup_graphics(Graphics& g) {
     g.SetPixelOffsetMode(PixelOffsetModeHighSpeed);
 }
 
-Ctx make_ctx(Graphics* g, int w, int h) {
-    Ctx c{g, 1, 0, 0, w, h};
+Ctx make_ctx(Graphics* g, void* px, int w, int h) {
+    Ctx c{g, {static_cast<uint32_t*>(px), w, h}, 1, 0, 0, w, h};
     const float sx = static_cast<float>(w) / 1920.0f, sy = static_cast<float>(h) / 1080.0f;
     c.s = sx < sy ? sx : sy;
     c.ox = (w - 1920.0f * c.s) / 2;
@@ -679,7 +784,7 @@ Ctx make_ctx(Graphics* g, int w, int h) {
 }
 
 std::wstring layer_key(const View& v) {
-    std::wstring k = std::to_wstring(v.screen) + L"g" + std::to_wstring(v.game) + (v.in_level ? L"l" : L"t") + std::to_wstring(v.accent) + L"|" + v.eyebrow + L"|" + v.title +
+    std::wstring k = std::to_wstring(v.screen) + (v.classic ? L"c" : L"g") + std::to_wstring(v.game) + (v.in_level ? L"l" : L"t") + std::to_wstring(v.accent) + L"|" + v.eyebrow + L"|" + v.title +
                      L"|" + v.sub + L"|" + std::to_wstring(v.lang) + (movable(v) ? L"m" : L"") + (v.direct ? L"d" : L"");
     if (v.screen == SCREEN_HUB) {
         const HubLayout l = hub_layout(v);
@@ -691,6 +796,16 @@ std::wstring layer_key(const View& v) {
     return k;
 }
 
+// paint(c): on px, w x h.
+template <class F> void on(void* px, int w, int h, F&& paint) {
+    if (g_classic) return paint(make_ctx(nullptr, px, w, h));
+    Bitmap bmp(w, h, w * 4, PixelFormat32bppPARGB, static_cast<BYTE*>(px));
+    Graphics g(&bmp);
+    setup_graphics(g);
+    paint(make_ctx(&g, px, w, h));
+    g.Flush(FlushIntentionSync);
+}
+
 void build_layer(const View& v, int w, int h, const std::wstring& key) {
     g_layer.w = w;
     g_layer.h = h;
@@ -698,16 +813,12 @@ void build_layer(const View& v, int w, int h, const std::wstring& key) {
     g_layer.px.assign(static_cast<size_t>(w) * h, 0);
     g_layer.hits.clear();
     g_sink = &g_layer.hits;
-    if (v.screen == SCREEN_HUB) veil_radial(g_layer.px.data(), w, h, v.in_level ? 80 : 120, v.in_level ? 185 : 240);
-    {
-        Bitmap bmp(w, h, w * 4, PixelFormat32bppPARGB, reinterpret_cast<BYTE*>(g_layer.px.data()));
-        Graphics g(&bmp);
-        setup_graphics(g);
-        const Ctx c = make_ctx(&g, w, h);
+    if (v.screen == SCREEN_HUB && v.classic) std::fill(g_layer.px.begin(), g_layer.px.end(), v.in_level ? 0x78000000u : 0xB0000000u);
+    else if (v.screen == SCREEN_HUB) veil_radial(g_layer.px.data(), w, h, v.in_level ? 80 : 120, v.in_level ? 185 : 240);
+    on(g_layer.px.data(), w, h, [&](const Ctx& c) {
         if (v.screen == SCREEN_HUB) hub_bg(c, v);
         else page_bg(c, v);
-        g.Flush(FlushIntentionSync);
-    }
+    });
     g_sink = nullptr;
 }
 
@@ -737,7 +848,8 @@ bool render(const View& v, void* bits, int w, int h) {
     g_disp = faces.disp;
     g_body = faces.body;
     g_fg_hits.clear();
-    g_theme = Theme(*trml_theme(v.game));
+    g_classic = v.classic;
+    g_theme = Theme(v.classic ? *trml_classic_theme(v.game) : *trml_theme(v.game));
     if (v.screen == SCREEN_NONE) {
         memset(bits, 0, static_cast<size_t>(w) * h * 4);
         g_layer = Layer{};
@@ -747,15 +859,10 @@ bool render(const View& v, void* bits, int w, int h) {
     if (g_layer.w != w || g_layer.h != h || g_layer.key != key) build_layer(v, w, h, key);
     memcpy(bits, g_layer.px.data(), static_cast<size_t>(w) * h * 4);
     g_sink = &g_fg_hits;
-    {
-        Bitmap bmp(w, h, w * 4, PixelFormat32bppPARGB, static_cast<BYTE*>(bits));
-        Graphics g(&bmp);
-        setup_graphics(g);
-        const Ctx c = make_ctx(&g, w, h);
+    on(bits, w, h, [&](const Ctx& c) {
         if (v.screen == SCREEN_HUB) hub_fg(c, v);
         else page_fg(c, v);
-        g.Flush(FlushIntentionSync);
-    }
+    });
     g_sink = nullptr;
     return true;
 }
@@ -779,12 +886,12 @@ bool hit_find(int what, int index, int part, float* x, float* y) {
     return false;
 }
 
-bool render_pointer(void* bits, int size) {
+bool render_pointer(void* bits, int size, bool classic) {
     if (!startup() || size <= 0) return false;
     memset(bits, 0, static_cast<size_t>(size) * size * 4);
     Bitmap bmp(size, size, size * 4, PixelFormat32bppPARGB, static_cast<BYTE*>(bits));
     Graphics g(&bmp);
-    g.SetSmoothingMode(SmoothingModeAntiAlias);
+    g.SetSmoothingMode(classic ? SmoothingModeNone : SmoothingModeAntiAlias);
     const float k = size / 26.0f;
     const PointF arrow[7] = {PointF(1.5f * k, 1.5f * k),  PointF(1.5f * k, 19.0f * k), PointF(6.0f * k, 15.0f * k),
                              PointF(9.2f * k, 22.0f * k), PointF(12.2f * k, 20.8f * k), PointF(9.0f * k, 14.0f * k),

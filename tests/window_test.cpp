@@ -2,11 +2,14 @@
 // that exist only here: the real keyboard and mouse are not touched. The mouse hook is therefore not covered.
 #include <atomic>
 
+#include "../common/games.h"
 #include "../common/modlist.h"
+#include "../core/classic.h"
 #include "../core/files.h"
 #include "../core/game.h"
 #include "../core/input.h"
 #include "../core/views.h"
+#include "../menu/draw.h"
 #include "../menu/window.h"
 #include "check.h"
 
@@ -16,6 +19,7 @@ static std::atomic<bool> g_focus{true};
 static HWND g_game = nullptr;
 static bool (*g_held)() = nullptr;
 
+static std::atomic<bool> g_old{false};   // the graphics
 namespace trml::game {   // in place of core/game.cpp
 uint8_t* base = nullptr;
 void set_held(bool (*f)()) { g_held = f; }
@@ -26,6 +30,7 @@ uint32_t bit() { return TRML_GAME_TR2; }
 bool in_level() { return true; }
 void hook_input() {}
 HWND window() { return g_game; }
+bool classic() { return g_old; }
 bool focused() { return g_focus; }
 }  // namespace trml::game
 
@@ -86,7 +91,8 @@ static bool overlay_visible() {
     return v;
 }
 
-int main() {
+// [the folder of Tomb Raider I, with its DLL in ..\original1.dll: for the look of its old graphics]
+int main(int argc, char** argv) {
     wchar_t cwd[MAX_PATH];
     GetCurrentDirectoryW(MAX_PATH, cwd);
     const std::wstring dir = std::wstring(cwd) + L"\\";
@@ -182,6 +188,30 @@ int main() {
     CHECK(soon([] { return !overlay_visible(); }) && window::open());
     g_focus = true;
     CHECK(soon(overlay_visible));
+
+    // The player goes to the old graphics while it is open, and back: it is drawn again. (Their panel is wider: the place of "Back".)
+    if (argc == 2) {
+        const auto* own = reinterpret_cast<const uint8_t*>(LoadLibraryExW(L"..\\original1.dll", nullptr, DONT_RESOLVE_DLL_REFERENCES));
+        CHECK(own);
+        classic::from(own, *find_game(1), wide(argv[1]) + L"\\TEX\\");
+        CHECK(classic::ready());
+        const auto back = [] {
+            float x = 0, y = 0;
+            CHECK(hit_find(HIT_NAV, NAV_BACK, 0, &x, &y));
+            return x;
+        };
+        const float at = back();
+        g_old = true;
+        ticks();
+        CHECK(back() > at + 20 && overlay_visible());
+        const float there = back();
+        tap(VK_ESCAPE);
+        tap(VK_RETURN);
+        CHECK(window::open() && back() == there);
+        g_old = false;
+        ticks();
+        CHECK(back() == at && overlay_visible());
+    }
 
     // Page, hub, closed; everything is saved by then.
     tap(VK_ESCAPE);
