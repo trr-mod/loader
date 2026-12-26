@@ -4,6 +4,7 @@
 
 #include <atomic>
 #include <cstring>
+#include <utility>
 
 #include "../common/games.h"
 #include "classic.h"
@@ -40,7 +41,8 @@ using PollFn = uint32_t (*)(void* block, int demo);
 ControlFn g_control = nullptr;
 DrawFn g_draw = nullptr;
 std::atomic<ULONGLONG> g_level_ms{0};
-bool g_held = false;            // game thread: this control phase was held
+bool g_held = false;            // game thread: the last control phase that had ticks was held
+int32_t g_frame_frac = 0;       // game thread: what the exe has written for the next picture (draw_hook)
 uint32_t g_ignore = 0;          // game thread: held keys the game is not to see until let go
 bool g_was_shut = false;        // game thread: at the last poll, or the last held control phase (which polls nothing)
 
@@ -53,12 +55,15 @@ void lara_control_hook(uintptr_t arg) {
 // While the menu or a screen is open in a level the game gets no ticks. Changes made in the menu reach the mods all the same.
 int64_t control_hook(int ticks, int demo) {
     const bool menu = g_menu_open.load() != nullptr;
-    g_held = false;
-    if (demo == 0 && ticks > 0 && at<void*>(which->lara_item)) {
-        g_level_ms = GetTickCount64();
-        g_held = covered();
-        g_was_shut |= g_held;
-        keys_tick(!g_held && focused(), menu ? static_cast<int>(value_of(mods()[0], "menu_key")) : 0);
+    if (ticks > 0) {   // (more than 30 pictures a second: between two ticks III comes here all the same, and nothing changes)
+        const bool was_held = std::exchange(g_held, false);
+        if (demo == 0 && at<void*>(which->lara_item)) {
+            g_level_ms = GetTickCount64();
+            g_held = covered();
+            g_was_shut |= g_held;
+            keys_tick(!g_held && focused(), menu ? static_cast<int>(value_of(mods()[0], "menu_key")) : 0);
+        }
+        if (g_draw && (g_held || was_held)) at<int32_t>(which->frame_frac) = g_held ? FRAME_FRAC_LATEST : g_frame_frac;
     }
     flush_events();
     if (!menu) {   // (the menu saves on its own thread)
@@ -72,11 +77,14 @@ int64_t control_hook(int ticks, int demo) {
     return g_held ? 0 : g_control(ticks, demo);
 }
 
-// After the draw phase the exe writes how far the next picture is between the last two ticks: while there are none, at the
-// latest one (else what moved last slides back and forth).
+// After the draw phase the exe writes how far the next picture is between the last two ticks, and says how many ticks come before it:
+// while they are held, at the latest one (else what moved last slides back and forth). The control phase after it is where they are
+// held, or let go on: there the next picture is put right too.
 int draw_hook() {
     const int ticks = g_draw();
-    if (g_held) at<int32_t>(which->frame_frac) = FRAME_FRAC_LATEST;
+    int32_t& frac = at<int32_t>(which->frame_frac);
+    g_frame_frac = frac;
+    if (g_held) frac = FRAME_FRAC_LATEST;
     return ticks;
 }
 

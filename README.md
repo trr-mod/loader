@@ -4,7 +4,7 @@ Carica più mod in **Tomb Raider I-III Remastered**: basta copiare una DLL nella
 gioco. Le mod fatte con l'SDK hanno anche una pagina nel menu, tutte con la stessa grafica: descrivono soltanto le loro voci,
 al resto pensa il loader.
 
-Versione 0.15.0.
+Versione 0.15.1.
 
 ## Giochi
 

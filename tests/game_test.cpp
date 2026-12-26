@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <utility>
 #include <vector>
 
 #include "../common/games.h"
@@ -41,6 +42,24 @@ static uint32_t exe_poll(void* block, int) {
 using Poll = uint32_t (*)(void*, int);
 static Poll g_other_next = nullptr;
 static uint32_t other_mod_poll(void* b, int d) { return g_other_next(b, d); }
+
+// ---- something that moves 1000 units a tick, as the game shows it ----
+
+static int64_t g_control_ticks = 0, g_clock = 0, g_period = 0;   // us
+static int g_at = 0, g_before = 0;                   // where it is, and was a tick before
+static int32_t* g_frac_at = nullptr;
+static std::vector<double> g_pictures;               // where each picture has shown it
+static int64_t fake_control(int ticks, int) {
+    for (int i = 0; i < ticks; ++i) g_before = g_at, g_at += 1000;
+    return 77;
+}
+static int fake_draw() {                             // the picture, then how far the next one is and the ticks before it: from the clock, held or not
+    g_pictures.push_back(g_before + (g_at - g_before) * (*g_frac_at / 256.0));
+    g_clock += g_period;
+    const int64_t ticks = g_clock * 30 / 1000000;
+    *g_frac_at = static_cast<int32_t>(g_clock * 30 % 1000000 * 256 / 1000000);
+    return static_cast<int>(ticks - std::exchange(g_control_ticks, ticks));
+}
 
 static SHORT g_key = 0;
 static bool g_ctrl = false;
@@ -183,9 +202,55 @@ int main(int argc, char** argv) {
     CHECK(control(1, 1) == 77 && !game::in_level());    // the demo on the title
     frac = 12;
     CHECK(control(1, 0) == 0 && game::in_level() && draw() == 55 && frac == FRAME_FRAC_LATEST);
+    CHECK(control(0, 0) == 0 && draw() == 55 && frac == FRAME_FRAC_LATEST);
     g_menu = false;
-    frac = 12;
-    CHECK(control(1, 0) == 77 && game::in_level() && draw() == 55 && frac == 12);
+    CHECK(control(1, 0) == 77 && game::in_level() && draw() == 55);
+
+    // The picture does not shake: what moves never goes back, neither while the menu is open nor as it opens and closes, and stands still
+    // while the game does. At any number of pictures a second, whether the game's loop has its control phase also when there is no tick for
+    // it (III) or not (I, II).
+    const auto go_on = [&](uint32_t rva, std::vector<uint8_t> code, void* fn) {   // to fn, after undoing what its first instructions did
+        code.insert(code.end(), {0x48, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xE0});
+        memcpy(code.data() + code.size() - 10, &fn, 8);
+        VirtualProtect(g_dll + rva, code.size(), PAGE_EXECUTE_READWRITE, &old);
+        memcpy(g_dll + rva, code.data(), code.size());
+    };
+    go_on(g.control_phase + 5, {}, reinterpret_cast<void*>(&fake_control));
+    go_on(g.draw_phase + 9, {0x48, 0x81, 0xC4, 0x90, 0, 0, 0, 0x5B}, reinterpret_cast<void*>(&fake_draw));
+    g_frac_at = &frac;
+    for (const bool always : {false, true})
+        for (const int rate : {24, 30, 50, 60, 75, 144, 240}) {
+            g_period = 1000000 / rate;
+            g_pictures.clear();
+            double back = 0, jump = 0, slid = 0;
+            int held = 0, still = 0, off = 0;        // pictures since the game stands still; all of those, and how many are not where it is
+            uint32_t random = 5;
+            for (int i = 0; i < 4000; ++i) {
+                if ((random = random * 1664525 + 1013904223) >> 24 < 12) g_menu = !g_menu;   // (between a picture and the ticks...)
+                const int ticks = draw();
+                if ((random = random * 1664525 + 1013904223) >> 24 < 12) g_menu = !g_menu;   // (...or after them)
+                const int at = g_at;
+                if (ticks || always) control(ticks, 0);
+                if (ticks) held = g_at == at ? held + 1 : 0;
+                else held += held > 0;
+                const size_t n = g_pictures.size();
+                if (n < 3) continue;
+                const double by = g_pictures[n - 1] - g_pictures[n - 2];
+                back = std::max(back, -by);
+                jump = std::max(jump, by);
+                if (held < 2) continue;
+                const double by_now = std::fabs(g_pictures[n - 1] - g_at);
+                slid = std::max(slid, by_now);
+                ++still;
+                off += by_now > 0;
+            }
+            const double most = 1000 * std::max(1.0, std::ceil(30.0 / rate));
+            if (back > 0 || jump > most || slid > 0)
+                printf("%d pictures a second, control %s: back by %.0f, ahead by %.0f; while held %d of %d off, by %.0f\n", rate, always ? "always" : "with ticks", back, jump, off, still, slid);
+            CHECK(back == 0 && jump <= most && off == 0 && still > 1000 && g_at > 100000);
+        }
+    g_menu = false;
+    control(1, 0);
 
     // The input.
     static uint8_t table[0x1000];
