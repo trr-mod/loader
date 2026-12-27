@@ -1,14 +1,9 @@
 // The keyboard, the pad and the mouse as the menu and the mods' screens read them.
 #pragma once
-#include "../common/util.h"
+#include "pad.h"
 
 namespace trml {
 
-struct Pad {
-    unsigned buttons;      // XInput's
-    short x, y, rx, ry;    // the left and the right stick
-    BYTE lt, rt;
-};
 // Where the input comes from; the tests put their own here before anything runs.
 struct Input {
     SHORT (*key)(int vk);  // GetAsyncKeyState

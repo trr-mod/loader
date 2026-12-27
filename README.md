@@ -4,7 +4,7 @@ Carica più mod in **Tomb Raider I-III Remastered**: basta copiare una DLL nella
 gioco. Le mod fatte con l'SDK hanno anche una pagina nel menu, tutte con la stessa grafica: descrivono soltanto le loro voci,
 al resto pensa il loader.
 
-Versione 0.15.1.
+Versione 0.16.0.
 
 ## Giochi
 
@@ -93,16 +93,18 @@ e il gioco resta quello originale.
 
 ## Usare il menu
 
-| | Tastiera | Controller (tipo Xbox) |
+| | Tastiera | Controller (nomi Xbox) |
 |---|---|---|
-| Aprire e chiudere | F11 | le due levette premute insieme |
+| Aprire e chiudere | F11 | LS + RS: le due levette premute insieme |
 | Muoversi e cambiare un valore | frecce | croce direzionale o levetta sinistra |
 | Confermare | Invio o Spazio | A |
 | Indietro | Esc | B |
 | Spostare una mod nell'elenco | Shift + su / giù | LB / RB |
-| Valori predefiniti della pagina | R | |
-| Scegliere il tasto di una pagina, nell'elenco principale | Shift | |
-| Togliere il tasto di una pagina, nell'elenco principale | Canc | |
+| Valori predefiniti della pagina | R | Y |
+| Scegliere il tasto (o il pulsante) di una pagina, nell'elenco principale | Shift | Y |
+| Toglierlo, nell'elenco principale | Canc | X |
+| Cambiare il tasto (o il pulsante) di una voce | Invio, poi il tasto | A, poi il pulsante |
+| Toglierlo da una voce | Invio, poi Canc | X |
 
 Ogni pagina può avere un tasto che la apre direttamente; in partenza ce l'ha solo "Loader e mod", Shift+F11. Si sceglie
 dall'elenco principale: Shift sulla voce, poi il tasto (Esc annulla); Canc lo toglie. Il tasto compare accanto al nome, apre la
@@ -115,6 +117,28 @@ Un tasto può essere una combinazione con Ctrl, Shift e Alt, come Ctrl+L o Ctrl+
 tasti delle mod. Tieni premuti quelli e premi l'altro; nell'elenco, dove Shift serve a iniziare, lascialo prima di comporre la
 combinazione. Se L e Ctrl+L sono usati da due cose diverse, Ctrl+L attiva solo la seconda; se c'è solo L, funziona anche mentre tieni
 Ctrl per giocare. Il gioco vede comunque i tasti che premi: se Ctrl è un suo comando, Lara lo esegue.
+
+### Controller
+
+Funzionano i controller Xbox e quelli che Windows o Steam presentano come tali; DualShock 4 e DualSense anche direttamente, con il cavo o in
+Bluetooth, come nel gioco. Per gli altri serve Steam Input. Se ce n'è più di uno collegato vale quello che stai usando.
+
+Ogni tasto del menu e delle mod può avere anche un pulsante del controller, accanto a quello della tastiera: non serve che la mod lo preveda.
+Può essere uno solo o una combinazione fino a tre, come LB + Y: si tengono premuti insieme e vale quando li lasci; B da solo annulla. Se
+LB + Y e Y sono usati da due cose diverse, LB + Y attiva solo la prima. In partenza c'è solo quello del menu, LS + RS, che si cambia dalla
+voce "Tasto del menu".
+
+Il menu mostra i tasti della tastiera o i pulsanti del controller a seconda di quello che stai usando, e cambia appena passi all'altro. I nomi
+sono quelli del tuo controller, Xbox o PlayStation; con Steam Input sembrano tutti Xbox, e allora si scelgono dalla voce "Nomi dei pulsanti"
+nella pagina "Loader e mod".
+
+Un pulsante assegnato a una mod o al menu non arriva anche al gioco, quindi una combinazione con la croce direzionale non fa usare un
+medipack. Fanno eccezione i movimenti di Lara e quello che tieni premuto per primo: con LB + Y il gioco vede LB finché non premi Y.
+
+I pulsanti sono salvati accanto ai tasti, in `mods\<id>.ini` e in `loader.ini`: `pad-<voce>` e, per la pagina, `pad-page-key`. Nei file i nomi
+sono sempre `LS RS LB RB LT RT View Menu Up Down Left Right A B X Y`, uniti da `+`.
+
+### Mouse, colori e grafica
 
 Funziona anche il mouse. Durante un livello il gioco resta fermo finché il menu è aperto.
 

@@ -136,7 +136,7 @@ ULONGLONG g_last = 0;
 void input_begin(ULONGLONG now) {
     for (int vk = 1; vk < 256; ++vk) g_keys[vk] = (input().key(vk) & 0x8000) ? 1 : 0;
     Pad p = {};
-    g_pad_was = input().pad(&p) ? p.buttons : 0;
+    g_pad_was = input().pad(&p) ? pad_held(p) : 0;
     g_left = false;
     g_last = now;
 }
@@ -148,7 +148,8 @@ float axis(short v, int dead) {
     return v < 0 ? -f : f;
 }
 
-TrmlInput input_read(int* button, ULONGLONG now) {
+// button: another one of the mouse; pad: how well what is pressed on the controller is `closes` (pad_rank).
+TrmlInput input_read(int* button, unsigned closes, int* pad, ULONGLONG now) {
     for (int vk = 1; vk < 256; ++vk) {
         const SHORT s = input().key(vk);
         const bool down = (s & 0x8000) != 0, was = g_keys[vk] & 1;
@@ -176,9 +177,11 @@ TrmlInput input_read(int* button, ULONGLONG now) {
     in.look_y = axis(p.ry, 8689);
     in.trigger_l = p.lt < 30 ? 0 : static_cast<float>(p.lt) / 255;
     in.trigger_r = p.rt < 30 ? 0 : static_cast<float>(p.rt) / 255;
-    in.pad_held = p.buttons;
-    in.pad_pressed = p.buttons & ~g_pad_was;
-    g_pad_was = p.buttons;
+    const unsigned held = pad_held(p), fresh = held & ~g_pad_was;
+    *pad = pad_rank(closes, held, fresh);
+    in.pad_held = held & ~(PAD_LT | PAD_RT);
+    in.pad_pressed = fresh & ~(PAD_LT | PAD_RT);
+    g_pad_was = held;
     g_last = now;
     return in;
 }
@@ -224,11 +227,17 @@ void screens(HWND game, bool focused, POINT o, int w, int h, ULONGLONG now) {
         close = refused && now - refused > 500;
     }
     if (!close) {
-        int button = 0;
-        const TrmlInput in = input_read(&button, now);
-        const int key = i.key.empty() ? 0 : static_cast<int>(value_of(*i.mod, i.key.c_str()));
+        int button = 0, pad = -1, key = 0;
+        unsigned chord = 0;
+        if (!i.key.empty()) {
+            Hold hold(model_lock());
+            const Row& r = i.mod->rows[find_row(*i.mod, i.key.c_str())];   // (it is there: add)
+            key = static_cast<int>(r.value);
+            chord = r.pad;
+        }
+        const TrmlInput in = input_read(&button, chord, &pad, now);
         const int vk = key & 255, held = (g_keys[VK_CONTROL] & 1 ? TRML_CTRL : 0) | (g_keys[VK_SHIFT] & 1 ? TRML_SHIFT : 0) | (g_keys[VK_MENU] & 1 ? TRML_ALT : 0);
-        close = (g_keys[VK_ESCAPE] & 2) || (in.pad_pressed & 0x2000) || (key_rank(key, vk, held) >= 0 && ((g_keys[vk] & 2) || button == vk));
+        close = (g_keys[VK_ESCAPE] & 2) || (in.pad_pressed & PAD_B) || pad > 0 || (key_rank(key, vk, held) >= 0 && ((g_keys[vk] & 2) || button == vk));
         if (!close) present(i, o, w, h, &in, now);
     }
     if (close) {

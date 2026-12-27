@@ -9,11 +9,12 @@
 namespace trml {
 
 enum Screen { SCREEN_NONE, SCREEN_HUB, SCREEN_PAGE };
-enum Nav { NAV_UP, NAV_DOWN, NAV_LEFT, NAV_RIGHT, NAV_ENTER, NAV_BACK, NAV_DEFAULTS, NAV_MENU, NAV_RAISE, NAV_LOWER, NAV_KEY, NAV_UNKEY };
+enum Nav { NAV_UP, NAV_DOWN, NAV_LEFT, NAV_RIGHT, NAV_ENTER, NAV_BACK, NAV_DEFAULTS, NAV_MENU, NAV_RAISE, NAV_LOWER, NAV_KEY, NAV_UNKEY,
+           NAV_UNPAD };            // UNKEY, UNPAD: takes away the key, or the button of the controller, of what is selected
 
 struct HubItem {
     std::wstring name, desc, status;
-    std::wstring key;          // that opens it, shown beside the name (empty: none)
+    std::wstring key;          // that opens it, shown beside the name (empty: none); on the controller, while that is used
     std::wstring warn;         // in red instead of desc
     bool bound = false;        // it has a key
     bool waiting = false;      // for that key to be pressed
@@ -27,6 +28,7 @@ struct RowView {
     bool on = false, enabled = true, waiting = false;   // waiting: for the key to be pressed
     float frac = 0;            // a slider's bar
     bool movable = false;      // a mod file: it can be moved up and down the list
+    bool bound = false;        // a key row that has a button on the controller
     bool operator==(const RowView&) const = default;
 };
 struct View {
@@ -36,6 +38,7 @@ struct View {
     uint32_t game = TRML_GAME_TR1;   // whose colours it has
     bool classic = false;      // and the look of its old graphics (core/classic.h, which is told which game it is)
     int accent = TRML_GOLD;
+    int pad = NAMES_NONE;      // the player uses a controller, with these names on it: its buttons are shown, not the keys
     std::wstring eyebrow, title, sub;
     std::vector<HubItem> hub;
     std::vector<RowView> rows;
@@ -58,11 +61,14 @@ struct Hit {
 class Menu {
 public:
     Screen screen() const { return screen_; }
-    bool waiting() const { return waiting_; }      // the next key pressed goes to key()
+    bool waiting() const { return waiting_; }      // the next key pressed goes to key(), the next buttons to button()
     void nav(Nav n);
     void key(int vk);                              // while waiting(): the key pressed
+    void button(unsigned chord);                   // or what was pressed on the controller
+    void device(int names) { pad_ = names; }       // what the player is using: a controller (PadNames), or NAMES_NONE
     void close();
     void open_by_key(int vk);                      // a page's own key: opens it, or closes it when it is the one open
+    void open_by_pad(unsigned chord);              // the same for its button on the controller
     void hover(const Hit& h);
     void click(const Hit& h);
     void drag(int place, float frac);              // Hit.index of its slider
@@ -71,6 +77,7 @@ public:
 
 private:
     TrmlMod& mod() { return mods()[page_]; }
+    template <class F> void open_direct(F is_its);   // the page of the first mod that this is true for
     void open_hub();
     void open_page(int mod, int sub = -1);         // sub: the row whose page it is, -1: the mod's own
     void leave_sub();                              // back to that row
@@ -89,6 +96,7 @@ private:
     int anchor_ = 0;                               // a place in shown()
     bool waiting_ = false;
     bool direct_ = false;                          // opened by its key, not from the hub: back closes the menu
+    int pad_ = NAMES_NONE;
 };
 
 }  // namespace trml

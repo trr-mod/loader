@@ -223,12 +223,64 @@ static void page_in_page(const std::wstring& dir) {
     m.close();
 }
 
+// The buttons of a controller: their names, what is one press of them, and what a PlayStation one says of itself.
+static void buttons() {
+    for (unsigned a = 1; a < 0x10000; a <<= 1) {
+        CHECK(!pad_id(a).empty() && !pad_name(a, NAMES_XBOX).empty() && !pad_name(a, NAMES_SONY).empty());
+        for (unsigned b = 1; b < 0x10000; b <<= 1) CHECK(pad_parse(pad_id(a | b)) == static_cast<int>(a | b));
+    }
+    CHECK(pad_id(PAD_Y | PAD_LB) == "LB+Y" && pad_name(PAD_Y | PAD_LB, NAMES_XBOX) == L"LB + Y" && pad_name(PAD_Y | PAD_LB, NAMES_SONY) == L"L1 + \u25B3");
+    CHECK(pad_parse("none") == 0 && pad_parse("") == 0 && pad_parse("y+lb") == static_cast<int>(PAD_Y | PAD_LB) && pad_id(0).empty() && pad_name(0, NAMES_XBOX).empty());
+    for (const char* no : {"LB+", "+", "LB+Q", "F11", "A+B+X+Y"}) CHECK(pad_parse(no) == -1);
+    CHECK(pad_valid(PAD_A | PAD_B | PAD_X) && !pad_valid(PAD_A | PAD_B | PAD_X | PAD_Y) && !pad_valid(0x10000));
+    CHECK(pad_rank(PAD_LB | PAD_Y, PAD_LB | PAD_Y | PAD_A, PAD_Y) == 2 && pad_rank(PAD_LB | PAD_Y, PAD_LB | PAD_Y, PAD_LB) == 2);
+    CHECK(pad_rank(PAD_LB | PAD_Y, PAD_Y, PAD_Y) == -1 && pad_rank(PAD_LB | PAD_Y, PAD_LB | PAD_Y | PAD_A, PAD_A) == -1 && pad_rank(0, PAD_A, PAD_A) == -1);
+    Pad p = {};
+    p.buttons = PAD_A;
+    p.lt = 200;
+    p.rt = 40;
+    CHECK(pad_held(p) == (PAD_A | PAD_LT) && !pad_idle(p));
+    p = {};
+    p.x = -5000;
+    CHECK(pad_idle(p));
+    p.ry = -32768;
+    CHECK(!pad_idle(p));
+
+    // Cross, L1, right on the cross pad, R2 half, the left stick to the left and up: by cable and by radio, each of the two.
+    const auto fill = [](BYTE* d, size_t sticks, size_t buttons, size_t triggers) {
+        const BYTE s[4] = {0, 0, 128, 128};
+        memcpy(d + sticks, s, 4);
+        d[buttons] = 0x20 | 2;
+        d[buttons + 1] = 0x01;
+        d[triggers + 1] = 128;
+    };
+    const struct { size_t n, sticks, buttons, triggers; BYTE id; bool dualsense; } kinds[] = {
+        {64, 1, 8, 5, 0x01, true}, {78, 2, 9, 6, 0x31, true}, {10, 1, 5, 8, 0x01, true}, {78, 1, 5, 8, 0x01, true},
+        {64, 1, 5, 8, 0x01, false}, {10, 1, 5, 8, 0x01, false}, {78, 3, 7, 10, 0x11, false}};
+    for (const auto& k : kinds) {
+        BYTE d[78] = {k.id};
+        fill(d, k.sticks, k.buttons, k.triggers);
+        p = {};
+        CHECK(sony_report(d, k.n, k.dualsense, &p) && pad_held(p) == (PAD_A | PAD_LB | PAD_RIGHT | PAD_RT) && p.names == NAMES_SONY);
+        CHECK(p.x == -32768 && p.y > 32000 && p.rx == 0 && std::abs(int(p.ry)) < 500 && p.lt == 0 && p.rt == 128);
+        memset(d + k.sticks, 128, 4);                   // nobody touches it
+        d[k.buttons] = 8;
+        d[k.buttons + 1] = d[k.triggers + 1] = 0;
+        CHECK(sony_report(d, k.n, k.dualsense, &p) && pad_idle(p));
+    }
+    BYTE other[78] = {0x05};
+    CHECK(!sony_report(other, 78, true, &p) && !sony_report(other, 78, false, &p) && !sony_report(other, 0, true, &p));
+    other[0] = 0x31;
+    CHECK(!sony_report(other, 78, false, &p) && !sony_report(other, 5, true, &p));
+}
+
 int main() {
     wchar_t cwd[MAX_PATH];
     GetCurrentDirectoryW(MAX_PATH, cwd);
     const std::wstring dir = std::wstring(cwd) + L"\\";
     log_open(dir + L"test.log");
 
+    buttons();
     // Names of keys: each one written to a file is read back as itself.
     for (int vk = 1; vk < 256; ++vk) CHECK(key_parse(key_id(vk)) == vk);
     CHECK(key_parse("none") == 0 && key_parse("nonsense") == -1);
@@ -660,6 +712,84 @@ int main() {
     c.state = MOD_FAILED;
     CHECK(page_key(c) == 0 && !m.view(true).waiting && !m.waiting());
     m.close();
+
+    // The controller: each key has a button too, that the mod does not know of. What is shown is the one of what the player uses.
+    c.state = MOD_LOADED;
+    c.error.clear();
+    set_page_key(a, 0);
+    set_page_key(c, 0);
+    save_all();
+    m.device(NAMES_XBOX);
+    m.nav(NAV_MENU);
+    while (m.view(true).sel != 0) m.nav(NAV_DOWN);
+    m.nav(NAV_KEY);
+    CHECK(m.waiting() && m.view(true).hub[0].key == str(S_PAD_ASK) && m.view(true).hub[0].desc.find(L"B annulla") != std::wstring::npos);
+    CHECK(draw(m, 1920, 1080, (dir + L"pad_hub_waiting.png").c_str()));
+    m.button(PAD_B);                                    // as it was
+    CHECK(!m.waiting() && page_pad(a) == 0 && !m.view(true).hub[0].bound);
+    m.nav(NAV_KEY);
+    m.button(PAD_BACK | PAD_Y);
+    CHECK(page_pad(a) == (PAD_BACK | PAD_Y) && page_key(a) == 0 && m.view(true).hub[0].bound && m.view(true).hub[0].key == L"View + Y");
+    CHECK(draw(m, 1920, 1080, (dir + L"pad_hub.png").c_str()));
+    m.device(NAMES_SONY);
+    CHECK(m.view(true).hub[0].key == L"Create + \u25B3" && draw(m, 1920, 1080, (dir + L"pad_hub_sony.png").c_str()));
+    m.device(NAMES_NONE);
+    CHECK(m.view(true).hub[0].key.empty() && !m.view(true).hub[0].bound);
+    m.close();
+    m.open_by_pad(0);
+    m.open_by_pad(PAD_Y);
+    CHECK(m.screen() == SCREEN_NONE);
+    m.open_by_pad(PAD_BACK | PAD_Y);
+    CHECK(m.view(true).title == a.title && m.view(true).direct);
+    CHECK(best_pad(PAD_BACK | PAD_Y, PAD_Y, true) == 2 && best_pad(PAD_BACK | PAD_Y, PAD_Y, false) == -1);
+
+    const int at = find_row(a, "key");
+    while (m.view(true).sel != at) m.nav(NAV_DOWN);
+    set_value(a, "key", 'K');
+    m.device(NAMES_XBOX);
+    CHECK(m.view(true).rows[at].value == str(S_NONE_KEY) && !m.view(true).rows[at].bound);
+    m.nav(NAV_ENTER);
+    CHECK(m.view(true).rows[at].value == str(S_PAD_ASK) && m.view(true).desc == L"Un pulsante o fino a tre insieme, poi lascia. B annulla.");
+    CHECK(draw(m, 1920, 1080, (dir + L"pad_waiting.png").c_str()));
+    m.button(PAD_LB | PAD_RB | PAD_UP);
+    CHECK(m.view(true).rows[at].value == L"LB + RB + \u2191" && value_of(a, "key") == 'K' && best_pad(PAD_LB | PAD_RB | PAD_UP, PAD_UP, false) == 3);
+    CHECK(draw(m, 1920, 1080, (dir + L"pad_page.png").c_str()));
+    CHECK(hit_find(HIT_NAV, NAV_UNPAD, PART_ROW, &x, &y) && !hit_find(HIT_NAV, NAV_DEFAULTS, PART_ROW, &x, &y));
+    m.device(NAMES_SONY);
+    CHECK(draw(m, 1920, 1080, (dir + L"pad_page_sony.png").c_str()));
+    m.device(NAMES_NONE);
+    CHECK(m.view(true).rows[at].value == L"K");
+    m.device(NAMES_XBOX);
+    m.nav(NAV_ENTER);
+    m.button(PAD_BACK | PAD_Y);                         // the page's own: it is said
+    CHECK(m.view(true).warn.find(str(S_PAD_CLASH)) == 0 && key_user(a, at).empty());
+    m.nav(NAV_ENTER);
+    m.key('J');                                         // a key all the same, if one is pressed
+    CHECK(value_of(a, "key") == 'J' && a.rows[at].pad == (PAD_BACK | PAD_Y));
+    save_all();
+    CHECK(ini_get(a.ini, "settings", "pad-key") == "View+Y" && ini_get(a.ini, "settings", "pad-page-key") == "View+Y" && ini_get(a.ini, "settings", "key") == "J");
+    CHECK(ini_get(a.ini, "settings", "pad-toggle").empty());
+    m.nav(NAV_UNPAD);
+    CHECK(!a.rows[at].pad && value_of(a, "key") == 'J' && m.screen() == SCREEN_PAGE);
+    save_all();
+    CHECK(ini_get(a.ini, "settings", "pad-key") == "none");
+
+    // One that is there from the start: until the player says otherwise, and again with "defaults".
+    default_pad(a, "key", PAD_LS | PAD_RS);
+    CHECK(!a.rows[at].pad);                             // (taken away: it stays so)
+    ini_set(a.ini, "settings", "pad-key", "");
+    default_pad(a, "key", PAD_LS | PAD_RS);
+    CHECK(a.rows[at].pad == (PAD_LS | PAD_RS));
+    m.nav(NAV_UNPAD);
+    m.nav(NAV_DEFAULTS);
+    CHECK(a.rows[at].pad == (PAD_LS | PAD_RS) && value_of(a, "key") == 'K');
+    ini_set(a.ini, "settings", "pad-key", "rubbish");
+    default_pad(a, "key", PAD_LS);
+    CHECK(a.rows[at].pad == PAD_LS);
+    a.rows[at].pad_def = 0;
+    m.device(NAMES_NONE);
+    m.close();
+    c.state = MOD_FAILED;
 
     page_in_page(dir);
     std::vector<uint32_t> p(32 * 32);

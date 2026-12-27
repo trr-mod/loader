@@ -37,6 +37,7 @@ bool focused() { return g_focus; }
 static std::atomic<SHORT> g_keys[256];
 static std::atomic<unsigned> g_pad{0};
 static std::atomic<short> g_stick{0};
+static std::atomic<BYTE> g_trigger{0};
 static SHORT key(int vk) {
     const SHORT v = g_keys[vk];
     if (v & 1) g_keys[vk] = static_cast<SHORT>(v & ~1);
@@ -49,6 +50,7 @@ static bool pad(Pad* p) {
     *p = {};
     p->buttons = g_pad;
     p->y = g_stick;
+    p->lt = g_trigger;
     return true;
 }
 
@@ -116,8 +118,9 @@ int main(int argc, char** argv) {
     r.label = "Menu key";
     r.value = VK_F11;
     CHECK(add_row(own, r, &why));
+    default_pad(own, "menu_key", PAD_LS | PAD_RS);
     r.kind = TRML_TOGGLE;
-    r.id = "pad";
+    r.id = "other";
     r.value = 1;
     CHECK(add_row(own, r, &why));
     r.id = "on";
@@ -135,7 +138,7 @@ int main(int argc, char** argv) {
     a.file = L"a.dll";
     TrmlMod& b = mods().emplace_back();
     b.file = L"b.dll";
-    files_add_rows();                                   // own: 0 menu_key, 1 pad, 2 heading, 3 a.dll, 4 b.dll
+    files_add_rows();                                   // own: 0 menu_key, 1 other, 2 heading, 3 a.dll, 4 b.dll
 
     TrmlView v = {};                                    // a screen of A's
     v.size = sizeof v;
@@ -440,8 +443,104 @@ int main(int argc, char** argv) {
     tap(VK_ESCAPE);
     CHECK(!window::open());
     set_page_key(a, 0);
-    set_value(own, "pad", 0);
-    pad_tap(0xC0);
+    ticks();
+
+    // The buttons of the controller. In the list Y asks for that of a page: what is pressed together, once it is let go.
+    const auto pads = [&](std::initializer_list<unsigned> down) {   // one after the other, then all let go
+        for (unsigned b : down) {
+            g_pad = g_pad | b;
+            ticks();
+        }
+        g_pad = 0;
+        ticks();
+    };
+    const auto page_now = [&] { Hold h(model_lock()); return page_pad(a); };
+    const auto row_now = [&] { Hold h(model_lock()); return a.rows[find_row(a, "key")].pad; };
+    const auto hint = [](int nav) { float x, y; return hit_find(HIT_NAV, nav, 0, &x, &y); };
+    pads({PAD_LS, PAD_RS});
+    CHECK(window::open() && hint(NAV_KEY));             // (what it says of Y; with the keyboard there is nothing to click for that)
+    tap(VK_UP);
+    tap(VK_DOWN);
+    CHECK(!hint(NAV_KEY));
+    pad_tap(PAD_UP);
+    pad_tap(PAD_DOWN);
+    CHECK(hint(NAV_KEY));
+    pads({PAD_Y});
+    CHECK(page_now() == 0);                             // (Y itself is not taken for it)
+    pads({PAD_B});
+    CHECK(window::open() && page_now() == 0);
+    pads({PAD_Y});
+    pads({PAD_LB, PAD_RB, PAD_X, PAD_A});               // too many: it still waits
+    CHECK(page_now() == 0);
+    pads({PAD_BACK, PAD_Y});
+    CHECK(window::open() && page_now() == (PAD_BACK | PAD_Y) && hint(NAV_UNPAD));
+    pad_tap(PAD_B);
+    CHECK(!window::open() && soon([&] { return ini_get(a.ini, "settings", "pad-page-key") == "View+Y"; }));
+    pads({PAD_BACK});
+    pads({PAD_Y});
+    CHECK(!window::open());
+    pads({PAD_BACK, PAD_Y});                            // from the game: the page, on its first row
+    const double on_before = value_of(a, "on");
+    pad_tap(PAD_A);
+    CHECK(window::open() && value_of(a, "on") != on_before);
+    pads({PAD_BACK, PAD_Y});
+    CHECK(!window::open());
+    g_focus = false;
+    pads({PAD_BACK, PAD_Y});
+    g_focus = true;
+    ticks();
+    CHECK(!window::open());
+    CHECK(views::show(a, "big", true) && soon([] { return views::screen_open(); }));
+    pads({PAD_BACK, PAD_Y});
+    CHECK(!window::open() && views::screen_open());
+    CHECK(views::show(a, "big", false) && soon([] { return !views::screen_open(); }));
+    // One of a mod: A asks for it, X takes it away, a trigger is a button; Esc and the keyboard work there too.
+    pads({PAD_BACK, PAD_Y});
+    pad_tap(PAD_DOWN);
+    pad_tap(PAD_DOWN);
+    const double key_was = value_of(a, "key");
+    pad_tap(PAD_A);
+    pads({PAD_RB, PAD_RIGHT});
+    CHECK(row_now() == (PAD_RB | PAD_RIGHT) && value_of(a, "key") == key_was && hint(NAV_UNPAD));
+    pad_tap(PAD_A);
+    tap(VK_ESCAPE);
+    CHECK(window::open() && row_now() == (PAD_RB | PAD_RIGHT));
+    pad_tap(PAD_A);
+    g_trigger = 255;
+    ticks();
+    g_trigger = 0;
+    ticks();
+    CHECK(row_now() == PAD_LT);
+    pad_tap(PAD_X);
+    CHECK(window::open() && row_now() == 0 && value_of(a, "key") == key_was);
+    pad_tap(PAD_B);
+    CHECK(!window::open());
+    // A page on a button of the menu: there it is the menu's. The most exact one counts, and the menu can have another, or none.
+    set_page_pad(a, PAD_DOWN);
+    ticks();
+    pads({PAD_LS, PAD_RS});
+    pad_tap(PAD_DOWN);
+    pad_tap(PAD_UP);
+    CHECK(window::open() && hint(NAV_KEY));             // (still the list)
+    pads({PAD_LS, PAD_RS});
+    CHECK(!window::open());
+    set_page_pad(a, PAD_LS | PAD_RS | PAD_A);
+    ticks();
+    pads({PAD_A, PAD_LS, PAD_RS});
+    CHECK(window::open() && !hint(NAV_KEY));            // (A's page)
+    pad_tap(PAD_B);
+    CHECK(!window::open());
+    set_page_pad(a, 0);
+    change_pad(own, 0, PAD_START | PAD_X);
+    ticks();
+    pads({PAD_LS, PAD_RS});
+    CHECK(!window::open());
+    pads({PAD_START, PAD_X});
+    CHECK(window::open());
+    pads({PAD_START, PAD_X});
+    change_pad(own, 0, 0);
+    ticks();
+    pads({PAD_LS, PAD_RS});
     CHECK(!window::open());
     const int code = finish();
     fflush(stdout);

@@ -208,6 +208,14 @@ int main() {
     g_pad = 0x2000;
     CHECK(closed());
     g_pad = 0;
+    change_pad(m, 0, PAD_LB | PAD_Y);                   // its key's own button
+    CHECK(reopen());
+    g_pad = PAD_Y;
+    Sleep(100);
+    CHECK(views::screen_open());
+    g_pad = PAD_LB | PAD_Y;
+    CHECK(closed());
+    g_pad = 0;
     CHECK(reopen());
     views::show(m, "big", false);
     CHECK(closed());

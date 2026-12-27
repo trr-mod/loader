@@ -10,7 +10,7 @@
 
 #include <string>
 
-#define TRML_VERSION L"0.15.1"
+#define TRML_VERSION L"0.16.0"
 
 namespace trml {
 

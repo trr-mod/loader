@@ -8,7 +8,7 @@ BAD   := init tick key api dup game
 
 obj   = $(patsubst %,build/obj/%.o,$(1))
 UTIL := $(call obj,common/util common/modlist)
-MODEL := $(UTIL) $(call obj,core/model core/files core/lang core/lang.rc core/classic)
+MODEL := $(UTIL) $(call obj,core/model core/pad core/files core/lang core/lang.rc core/classic)
 CORE := $(MODEL) $(call obj,common/sha256 core/keys core/hooks core/input core/views core/game core/peek)
 MENU := $(call obj,menu/menu menu/draw menu/window)
 LIBS := -lversion -lgdiplus -lgdi32 -luser32

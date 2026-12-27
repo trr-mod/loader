@@ -62,6 +62,7 @@ static int fake_draw() {                             // the picture, then how fa
 }
 
 static SHORT g_key = 0;
+static unsigned g_pad = 0;
 static bool g_ctrl = false;
 static int g_presses = 0;
 
@@ -131,6 +132,7 @@ int main(int argc, char** argv) {
     // saved.
     GetFullPathNameW(L"m.ini", MAX_PATH, path, nullptr);
     m.ini = path;
+    input().pad = [](Pad* p) { *p = {}; p->buttons = g_pad; return true; };
     std::string why;
     TrmlRow r = {};
     r.size = sizeof r;
@@ -145,7 +147,7 @@ int main(int argc, char** argv) {
     r.value = 1;
     CHECK(add_row(m, r, &why));
     write_missing(m);
-    CHECK(ini_get(m.ini, "settings", "key") == "K" && ini_get(m.ini, "settings", "on") == "1");
+    CHECK(ini_get(m.ini, "settings", "key") == "K" && ini_get(m.ini, "settings", "pad-key") == "none" && ini_get(m.ini, "settings", "on") == "1");
     CHECK(set_value(m, "on", 0) && control(1, 0) == 77 && ini_get(m.ini, "settings", "on") == "0");
 
     // The mods' keys: a press counts once, not while something else has the player's attention, nor right after it.
@@ -192,6 +194,35 @@ int main(int argc, char** argv) {
     CHECK(stroke(true, VK_F11) == 0 && g_others == 0 && stroke(false, VK_F11) == 0 && std::exchange(g_others, 0) == 1);
     set_page_key(m, 0);
     CHECK(set_value(m, "plain", 0) && set_value(m, "key", 'K'));
+    // The buttons of the controller: as the keys, but all of them together, in any order; the most exact one, the menu's first.
+    auto push = [&](std::initializer_list<unsigned> down, int menu_key = 0) {   // one more in each frame
+        int n = 0;
+        for (const unsigned b : down) {
+            g_pad |= b;
+            n += frame(0, true, menu_key);
+        }
+        n += frame(0, true, menu_key);                  // (held: not again)
+        g_pad = 0;
+        return n + frame(0, true, menu_key);
+    };
+    Sleep(200);
+    CHECK(push({PAD_LB, PAD_Y}) == 0 && !pad_taken());
+    change_pad(m, 0, PAD_LB | PAD_Y);
+    CHECK(push({PAD_Y}) == 0 && push({PAD_LB}) == 0 && !pad_taken());
+    CHECK(push({PAD_LB, PAD_Y}) == 1 && pad_taken() && push({PAD_Y, PAD_LB}) == 1 && push({PAD_A, PAD_LB, PAD_Y}) == 1);
+    const int plain = find_row(m, "plain");
+    change_pad(m, plain, PAD_Y);
+    CHECK(push({PAD_LB, PAD_Y}) == 1 && g_others == 0 && push({PAD_Y}) == 0 && std::exchange(g_others, 0) == 1);
+    set_page_pad(m, PAD_LB | PAD_Y);                    // the page's, if there is a menu
+    CHECK(push({PAD_LB, PAD_Y}, VK_F11) == 0 && g_others == 0 && push({PAD_LB, PAD_Y}) == 1);
+    CHECK(push({PAD_Y}, VK_F11) == 0 && std::exchange(g_others, 0) == 1);
+    set_page_pad(m, 0);
+    change_pad(m, plain, 0);
+    g_pad = PAD_LB | PAD_Y;                             // pressed somewhere else, and held
+    frame(0, false);
+    CHECK(frame(0, true) == 0 && frame(0, true) == 0);
+    g_pad = 0;
+    frame(0, true);
     Sleep(350);                                         // a loading screen
     CHECK(frame(held, true) == 0 && frame(0, true) == 0 && frame(held, true) == 1);
 
@@ -309,6 +340,31 @@ int main(int argc, char** argv) {
     *reinterpret_cast<int32_t*>(table + IFACE_CAPTURE) = 1;
     CHECK(game::photo_mode());
     g_input = 0b1100;
+    poll();
+
+    // A button that is a mod's is not the game's too: what it does there is not seen until it is let go, nor a medipack; the ways she walks are.
+    g_input = 0b100000000;                              // (held for a while already: it goes on)
+    poll();
+    Sleep(200);
+    keys_tick(true, 0);                                 // (the control phase does this when the game's window is in front: here it is not)
+    CHECK(poll() == 0b100000000 && hotkey == 7 && !pad_taken());
+    g_pad = PAD_LB | PAD_Y;
+    keys_tick(true, 0);
+    g_input = 0b100100001;
+    CHECK(pad_taken() && poll() == 0b100000001 && hotkey == -1);
+    Sleep(200);
+    CHECK(!pad_taken() && poll() == 0b100000001 && hotkey == 7);
+    g_input = 0b100000001;
+    g_pad = 0;
+    keys_tick(true, 0);
+    poll();
+    g_input = 0b100100001;                              // the same without the other button
+    g_pad = PAD_Y;
+    keys_tick(true, 0);
+    CHECK(poll() == 0b100100001 && hotkey == 7);
+    g_pad = 0;
+    g_input = 0b1100;
+    control(1, 0);
     poll();
 
     // Another mod that wraps the same entry, over and over like this one does: no endless circle.

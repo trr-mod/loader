@@ -86,14 +86,21 @@ std::vector<int> Menu::shown() {
 }
 
 void Menu::open_by_key(int vk) {
-    if (waiting_ || vk <= 0) return;
+    if (vk > 0) open_direct([vk](const TrmlMod& m) { return page_key(m) == vk; });
+}
+void Menu::open_by_pad(unsigned chord) {
+    if (chord) open_direct([chord](const TrmlMod& m) { return page_pad(m) == chord; });
+}
+
+template <class F> void Menu::open_direct(F is_its) {
+    if (waiting_) return;
     const auto list = hub_mods();
     size_t i = 0;
     bool same;                           // the page that is open (asked first: two mods may have the same key)
     {
         Hold h(model_lock());
-        same = screen_ == SCREEN_PAGE && page_key(mod()) == vk;
-        while (i < list.size() && page_key(mods()[list[i]]) != vk) ++i;
+        same = screen_ == SCREEN_PAGE && is_its(mod());
+        while (i < list.size() && !is_its(mods()[list[i]])) ++i;
     }
     if (same) {
         close();
@@ -168,6 +175,14 @@ void Menu::key(int vk) {
     set(sel_, vk);
 }
 
+void Menu::button(unsigned chord) {
+    if (!waiting_) return;
+    waiting_ = false;
+    if (chord == PAD_B || !pad_valid(chord)) return;   // (B is back everywhere)
+    if (screen_ == SCREEN_HUB) set_page_pad(mod(), chord);
+    else change_pad(mod(), sel_, chord);
+}
+
 void Menu::nav(Nav n) {
     if (waiting_) return;
     if (n == NAV_MENU) {
@@ -187,6 +202,7 @@ void Menu::nav(Nav n) {
             page_ = list[hub_sel_];
             waiting_ = true;
         } else if (n == NAV_UNKEY) set_page_key(mods()[list[hub_sel_]], 0);
+        else if (n == NAV_UNPAD) set_page_pad(mods()[list[hub_sel_]], 0);
         else if (n == NAV_BACK) close();
     } else if (screen_ == SCREEN_PAGE) {
         switch (n) {
@@ -208,7 +224,13 @@ void Menu::nav(Nav n) {
             }
             case NAV_DEFAULTS:
                 for (const int i : shown())   // (what is on another page of the mod stays)
-                    if (!mod().rows[i].keep) set(i, mod().rows[i].def);
+                    if (!mod().rows[i].keep) {
+                        set(i, mod().rows[i].def);
+                        change_pad(mod(), i, mod().rows[i].pad_def);
+                    }
+                break;
+            case NAV_UNPAD:
+                if (selectable(sel_)) change_pad(mod(), sel_, 0);   // (the key of the keyboard stays)
                 break;
             default: break;
         }
@@ -280,7 +302,16 @@ View Menu::view(bool in_level) {
     v.screen = screen_;
     v.lang = lang();
     v.in_level = in_level;
+    v.pad = pad_;
     if (screen_ == SCREEN_NONE) return v;
+    const bool pad = pad_ != NAMES_NONE;
+    const std::wstring& ask = str(pad ? S_PAD_ASK : S_PRESS_KEY);
+    const auto help = [&](Str keys) {    // while a key or a button is awaited
+        std::wstring s = str(pad ? S_PAD_HELP : keys);
+        if (const size_t at = s.find(L"%s"); at != std::wstring::npos) s.replace(at, 2, pad_name(PAD_B, pad_));
+        return s;
+    };
+    const Str clash = pad ? S_PAD_CLASH : S_KEY_CLASH;
     if (screen_ == SCREEN_HUB) {
         const auto list = hub_mods();
         Hold h(model_lock());
@@ -298,14 +329,14 @@ View Menu::view(bool in_level) {
             it.desc.resize(std::min(it.desc.size(), it.desc.find(L'\n')));   // (one line here)
             it.accent = m.accent;
             it.gap = i == 0 && list.size() > 1;
-            it.bound = page_key(m) > 0;
+            it.bound = pad ? page_pad(m) != 0 : page_key(m) > 0;
             it.waiting = waiting_ && i == page_;
-            it.key = it.waiting ? str(S_PRESS_KEY) : key_name(page_key(m));
+            it.key = it.waiting ? ask : pad ? pad_name(page_pad(m), pad_) : key_name(page_key(m));
             if (it.waiting) {
-                it.desc = str(S_KEY_ASK);
+                it.desc = help(S_KEY_ASK);
             } else if (static_cast<int>(v.hub.size()) == v.sel) {
-                const std::wstring other = key_user(m, -1);
-                if (!other.empty()) it.warn = after(str(S_KEY_CLASH), other);
+                const std::wstring other = key_user(m, -1, pad);
+                if (!other.empty()) it.warn = after(str(clash), other);
             }
             if (i) {
                 it.status = m.version;
@@ -354,19 +385,23 @@ View Menu::view(bool in_level) {
         rv.on = r.value != 0 && !(page_ == 0 && r.user && !r.enabled);   // (an unfit mod is off, whatever loader.ini wants)
         rv.movable = page_ == 0 && r.user;
         if (r.kind != TRML_HEADING) rv.value = value_text(m, r);
+        if (r.kind == TRML_KEY) {
+            rv.bound = r.pad != 0;
+            if (pad) rv.value = r.pad ? pad_name(r.pad, pad_) : str(S_NONE_KEY);
+        }
         if (r.kind == TRML_SLIDER) rv.frac = static_cast<float>((r.value - r.lo) / (r.hi - r.lo));
         if (waiting_ && i == sel_) {
             rv.waiting = true;
-            rv.value = str(S_PRESS_KEY);
+            rv.value = ask;
         }
         v.rows.push_back(std::move(rv));
     }
     if (sel_ >= 0 && sel_ < static_cast<int>(m.rows.size())) {
         const Row& r = m.rows[sel_];
-        v.desc = waiting_ ? str(S_KEY_HELP) : say(m, r.desc);
+        v.desc = waiting_ ? help(S_KEY_HELP) : say(m, r.desc);
         if (!waiting_) {
-            const std::wstring other = key_user(m, sel_);
-            if (!other.empty()) v.warn = after(str(S_KEY_CLASH), other);
+            const std::wstring other = key_user(m, sel_, pad);
+            if (!other.empty()) v.warn = after(str(clash), other);
         }
         // The loader's page: the mod this row switches.
         if (page_ == 0 && r.user) {

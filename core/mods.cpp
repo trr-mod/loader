@@ -193,8 +193,8 @@ void own_settings() {
         r.size = sizeof r;
         if (!add_row(me, r, &why)) log("loader: row %s: %s", r.id ? r.id : "?", why.c_str());
     };
-    const std::string label[] = {utf8(kEnglish[S_MENU_KEY]), utf8(kEnglish[S_PAD]), utf8(kEnglish[S_LANGUAGE])};
-    const std::string desc[] = {utf8(kEnglish[S_MENU_KEY_DESC]), utf8(kEnglish[S_PAD_DESC]), utf8(kEnglish[S_LANGUAGE_DESC])};
+    const std::string label[] = {utf8(kEnglish[S_MENU_KEY]), utf8(kEnglish[S_PAD_NAMES]), utf8(kEnglish[S_LANGUAGE])};
+    const std::string desc[] = {utf8(kEnglish[S_MENU_KEY_DESC]), utf8(kEnglish[S_PAD_NAMES_DESC]), utf8(kEnglish[S_LANGUAGE_DESC])};
     TrmlRow r = {};
     r.kind = TRML_KEY;
     r.id = "menu_key";
@@ -202,11 +202,18 @@ void own_settings() {
     r.desc = desc[0].c_str();
     r.value = VK_F11;
     add(r);
-    r.kind = TRML_TOGGLE;
-    r.id = "pad";
+    default_pad(me, "menu_key", PAD_LS | PAD_RS);
+    // (until 0.15 there was only a switch for it)
+    if (ini_get(me.ini, "settings", "pad") == "0" && ini_get(me.ini, "settings", "pad-menu_key").empty()) change_pad(me, find_row(me, "menu_key"), 0);
+    const std::string automatic = utf8(kEnglish[S_PAD_AUTO]);
+    const char* const names_of[] = {automatic.c_str(), "Xbox", "PlayStation"};   // (after the first as PadNames)
+    r.kind = TRML_CHOICE;
+    r.id = "pad_names";
     r.label = label[1].c_str();
     r.desc = desc[1].c_str();
-    r.value = 1;
+    r.options = names_of;
+    r.option_count = 3;
+    r.value = 0;
     add(r);
     std::vector<std::string> names = {utf8(kEnglish[S_LANG_AUTO])};
     for (int l : lang_choices()) names.push_back(utf8(language(l).name));

@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cstdlib>
 #include <utility>
 
 #include "../core/game.h"
@@ -104,6 +105,23 @@ int chosen(int button, bool first, bool hub, int held) {
     int vk = VK_LSHIFT;
     while (!(let_go >> (vk - VK_LSHIFT) & 1)) ++vk;
     return hub && vk <= VK_RSHIFT ? 0 : vk;
+}
+
+// The same on the controller: all that were held together, once they are let go. Those held since before do not count.
+unsigned chosen_pad(bool first, unsigned held) {
+    static unsigned before = 0, got = 0;
+    if (first) {
+        before = held;
+        got = 0;
+    }
+    before &= held;
+    got |= held & ~before;
+    return held & ~before ? 0 : pad_valid(std::exchange(got, 0));   // (too many: once more)
+}
+
+// One of the buttons that the open menu itself answers to: there it does not open a page.
+bool menu_uses_pad(unsigned chord) {
+    return !(chord & (chord - 1)) && (chord & (PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT | PAD_A | PAD_B | PAD_X | PAD_Y | PAD_LB | PAD_RB));
 }
 
 // Once when pressed, then again and again while held.
@@ -303,17 +321,25 @@ void mouse_tick(bool live, ULONGLONG now) {
 
 void keyboard_and_pad(bool focused, ULONGLONG now) {
     static Repeat rep[4];
-    static bool was_waiting = false;
+    static bool was_waiting = false, by_pad = false;
     static unsigned pad_was = 0;
     TrmlMod& own = mods()[0];
     const bool was_open = g_menu.screen() != SCREEN_NONE;
 
     Pad pad = {};
-    if (!input().pad(&pad)) pad = {};
-    const unsigned pad_new = pad.buttons & ~pad_was;
-    const unsigned sticks = 0x00C0;                       // both sticks pressed
-    const bool pad_menu = value_of(own, "pad") != 0 && (pad.buttons & sticks) == sticks && (pad_new & sticks);
-    pad_was = pad.buttons;
+    const bool has_pad = input().pad(&pad);
+    if (!has_pad) pad = {};
+    const unsigned pad_now = pad_held(pad), pad_new = pad_now & ~pad_was;
+    pad_was = pad_now;
+    bool pad_menu;
+    unsigned pad_page = 0;                                // the button of a page
+    {
+        Hold h(model_lock());
+        const int best = std::max(1, best_pad(pad_now, pad_new, true));
+        pad_menu = pad_rank(menu_pad(), pad_now, pad_new) >= best;
+        for (const TrmlMod& m : mods())
+            if (!pad_page && pad_rank(page_pad(m), pad_now, pad_new) >= best) pad_page = page_pad(m);
+    }
 
     const int button = g_mouse.button, held = held_keys(), opens = static_cast<int>(value_of(own, "menu_key"));
     const int page = page_key_pressed(button, held);
@@ -325,27 +351,38 @@ void keyboard_and_pad(bool focused, ULONGLONG now) {
 
     const bool alt = down(VK_MENU), shift = down(VK_SHIFT);
     const bool any_enter = any_pressed(VK_RETURN, VK_SPACE), any_back = any_pressed(VK_ESCAPE, VK_BACK);
-    const bool enter = (any_enter && !alt) || (pad_new & 0x1000);   // (Alt+Enter is the game window's); A
-    const bool esc = any_back || (pad_new & 0x2000);                // B
+    const bool enter = (any_enter && !alt) || (pad_new & PAD_A);   // (Alt+Enter is the game window's); A
+    const bool esc = any_back || (pad_new & PAD_B);
     const bool defaults = pressed('R'), shift_new = pressed(VK_SHIFT), del = pressed(VK_DELETE);
     const bool way_new[4] = {any_pressed(VK_UP, VK_NUMPAD8), any_pressed(VK_DOWN, VK_NUMPAD2),
                              any_pressed(VK_LEFT, VK_NUMPAD4), any_pressed(VK_RIGHT, VK_NUMPAD6)};
     const bool way_held[4] = {
-        down(VK_UP) || down(VK_NUMPAD8) || (pad.buttons & 1) || pad.y > 16000,
-        down(VK_DOWN) || down(VK_NUMPAD2) || (pad.buttons & 2) || pad.y < -16000,
-        down(VK_LEFT) || down(VK_NUMPAD4) || (pad.buttons & 4) || pad.x < -16000,
-        down(VK_RIGHT) || down(VK_NUMPAD6) || (pad.buttons & 8) || pad.x > 16000};
+        down(VK_UP) || down(VK_NUMPAD8) || (pad_now & PAD_UP) || pad.y > 16000,
+        down(VK_DOWN) || down(VK_NUMPAD2) || (pad_now & PAD_DOWN) || pad.y < -16000,
+        down(VK_LEFT) || down(VK_NUMPAD4) || (pad_now & PAD_LEFT) || pad.x < -16000,
+        down(VK_RIGHT) || down(VK_NUMPAD6) || (pad_now & PAD_RIGHT) || pad.x > 16000};
     bool way[4];
     for (int i = 0; i < 4; ++i) way[i] = rep[i].step(way_new[i], way_held[i], now);
+
+    // What the player is using, for what the menu says of the keys. (A key that is held does not count: some keyboards always have one.)
+    const bool ways_new = way_new[0] || way_new[1] || way_new[2] || way_new[3];
+    if (!has_pad || menu_key || page || ways_new || any_enter || any_back || defaults || shift_new || del || button || g_mouse.lefts || g_mouse.rights ||
+        g_mouse.wheel || std::abs(g_mouse.dx) + std::abs(g_mouse.dy) > 3)
+        by_pad = false;
+    else if (pad_new || std::max(std::abs(int(pad.x)), std::abs(int(pad.y))) > 16000) by_pad = true;
+    const int names = static_cast<int>(value_of(own, "pad_names"));   // (0: as the controller says)
+    g_menu.device(!by_pad ? NAMES_NONE : names ? names : std::max<int>(pad.names, NAMES_XBOX));
 
     const bool hub = g_menu.screen() == SCREEN_HUB;
     if (g_menu.waiting()) {
         const int got = chosen(button, !was_waiting, hub, held);
+        const unsigned buttons = chosen_pad(!was_waiting, pad_now);
         was_waiting = true;
         // Shift+F6 opens something, and the Shift of it was taken for the one that asks for a key: it is meant as it is set.
         const bool meant = hub && (g_before & TRML_SHIFT) && ((menu_key ? opens : page) & TRML_SHIFT);
-        if (!focused || (pad_new & 0x2000) || meant) g_menu.key(VK_ESCAPE);
+        if (!focused || meant) g_menu.key(VK_ESCAPE);
         else if (got) g_menu.key(got);
+        else if (buttons) g_menu.button(buttons);
         if (g_menu.waiting()) return;
         if (!meant) {
             was_waiting = false;
@@ -363,18 +400,23 @@ void keyboard_and_pad(bool focused, ULONGLONG now) {
         g_menu.open_by_key(page);
         return;
     }
+    if (pad_page && g_tick > 1 && (was_open ? !menu_uses_pad(pad_page) : !views::screen_open())) {
+        g_menu.open_by_pad(pad_page);
+        return;
+    }
     if (!was_open) return;
     // With Shift the selected mod file moves, not the selection.
     const Nav ways[4] = {shift ? NAV_RAISE : NAV_UP, shift ? NAV_LOWER : NAV_DOWN, NAV_LEFT, NAV_RIGHT};
     for (int i = 0; i < 4; ++i)
         if (way[i]) g_menu.nav(ways[i]);
-    if (pad_new & 0x0100) g_menu.nav(NAV_RAISE);                    // LB
-    if (pad_new & 0x0200) g_menu.nav(NAV_LOWER);                    // RB
-    if (hub && shift_new) g_menu.nav(NAV_KEY);
+    if (pad_new & PAD_LB) g_menu.nav(NAV_RAISE);
+    if (pad_new & PAD_RB) g_menu.nav(NAV_LOWER);
+    if (pad_new & PAD_X) g_menu.nav(NAV_UNPAD);
+    if (hub && (shift_new || (pad_new & PAD_Y))) g_menu.nav(NAV_KEY);
     else if (hub && del) g_menu.nav(NAV_UNKEY);
     else if (enter) g_menu.nav(NAV_ENTER);
     else if (esc) g_menu.nav(NAV_BACK);
-    else if (defaults) g_menu.nav(NAV_DEFAULTS);
+    else if (defaults || (pad_new & PAD_Y)) g_menu.nav(NAV_DEFAULTS);
 }
 
 void tick() {

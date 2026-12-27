@@ -132,7 +132,11 @@ int wmain(int argc, wchar_t** argv) {
     for (const TrmlMod& m : mods()) CHECK(page_key(m) == (&m == &mods()[0] ? VK_F11 | TRML_SHIFT : 0));
     // Each page with a key of its own, one with a long name: it is beside the name in the list.
     for (TrmlMod& m : mods())
-        if (!m.rows.empty()) set_page_key(m, VK_SCROLL | (&m == &mods()[0] ? TRML_CTRL : 0));
+        if (!m.rows.empty()) {
+            set_page_key(m, VK_SCROLL | (&m == &mods()[0] ? TRML_CTRL : 0));
+            set_page_pad(m, PAD_LB | PAD_START);
+            for (size_t i = 0; i < m.rows.size(); ++i) change_pad(m, static_cast<int>(i), PAD_BACK | PAD_Y);
+        }
 
     std::vector<std::wstring> cuts;
     note_cuts(&cuts);
@@ -157,7 +161,7 @@ int wmain(int argc, wchar_t** argv) {
                     want(m, r.label, code);
                     want(m, r.desc, code);
                     if (r.kind == TRML_BUTTON || r.kind == TRML_PAGE) want(m, r.unit, code);
-                    if (r.id != "language" || &m != &own)
+                    if ((r.id != "language" && r.id != "pad_names") || &m != &own)
                         for (const std::wstring& o : r.options) want(m, o, code);
                 }
             }
@@ -178,6 +182,16 @@ int wmain(int argc, wchar_t** argv) {
                     cuts.clear();
                     CHECK(render(v, px.data(), s.w, s.h));
                     for (const std::wstring& c : cuts) seen.insert(wide(code) + L", " + v.title + L", " + std::to_wstring(s.h) + L": " + c);
+                    if (s.w == 1024) {                  // the same for who uses a controller: its longest names, each key with two of its buttons
+                        m.device(NAMES_SONY);
+                        View with = seen_now(m);
+                        m.device(NAMES_NONE);
+                        with.direct = v.direct;
+                        cuts.clear();
+                        CHECK(with.pad == NAMES_SONY && render(with, px.data(), s.w, s.h));
+                        for (const std::wstring& c : cuts) seen.insert(wide(code) + L", " + v.title + L", controller: " + c);
+                        if (k == 0) save_png(px.data(), s.w, s.h, (wide(code) + tag + L"_pad.png").c_str());
+                    }
                     if (k == 0) save_png(px.data(), s.w, s.h, (wide(code) + tag + s.tag + L".png").c_str());
                 }
                 if (v.screen == SCREEN_PAGE && sel >= 0 && v.rows[sel].kind == TRML_PAGE) {
@@ -209,6 +223,14 @@ int wmain(int argc, wchar_t** argv) {
                 for (const std::wstring& c : cuts) seen.insert(wide(code) + L", hub, waiting: " + c);
                 save_png(px.data(), 1024, 768, (wide(code) + L"_hub_waiting.png").c_str());
                 m.key(VK_ESCAPE);
+                m.device(NAMES_XBOX);
+                m.nav(NAV_KEY);
+                cuts.clear();
+                CHECK(render(seen_now(m), px.data(), 1024, 768));
+                for (const std::wstring& c : cuts) seen.insert(wide(code) + L", hub, waiting for a button: " + c);
+                save_png(px.data(), 1024, 768, (wide(code) + L"_hub_waiting_pad.png").c_str());
+                m.button(PAD_B);
+                m.device(NAMES_NONE);
             }
             walk(walk, hub ? L"_hub" : L"_page" + std::to_wstring(p));
         }

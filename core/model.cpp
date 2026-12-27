@@ -21,7 +21,8 @@ struct Event {
 };
 std::vector<Event> g_events;   // behind the model lock
 
-constexpr char PAGE_KEY[] = "page-key";   // in the mod's settings file (not an id a mod could give a row)
+// In the mod's settings file (none is an id a mod could give a row): the key of its page; before the id of a key, its button on the controller.
+constexpr char PAGE_KEY[] = "page-key", PAD[] = "pad-";
 
 std::string number(double v) {
     char b[40];
@@ -33,9 +34,18 @@ std::string stored_key(int vk) {
     const std::string k = key_id(vk);
     return k.empty() ? "none" : k;
 }
+std::string stored_pad(unsigned chord) { return chord ? pad_id(chord) : "none"; }
 std::string stored(const Row& r) { return r.kind == TRML_KEY ? stored_key(static_cast<int>(r.value)) : number(r.value); }
 
 bool has_value(int kind) { return kind == TRML_TOGGLE || kind == TRML_CHOICE || kind == TRML_SLIDER || kind == TRML_KEY; }
+
+// The button that was saved as `id`, else def.
+unsigned read_saved_pad(const TrmlMod& m, const std::string& id, unsigned def) {
+    const std::string s = m.ini.empty() ? "" : ini_get(m.ini, "settings", (PAD + id).c_str());
+    const int chord = s.empty() ? static_cast<int>(def) : pad_parse(s);   // ("none": the player took it away)
+    if (chord < 0) log("%s: setting %s%s = '%s' is not understood; the default is used", m.id.c_str(), PAD, id.c_str(), s.c_str());
+    return chord < 0 ? def : static_cast<unsigned>(chord);
+}
 
 void read_saved(const TrmlMod& m, Row& r) {
     if (r.session || !has_value(r.kind) || m.ini.empty()) return;
@@ -161,6 +171,7 @@ bool add_row(TrmlMod& m, const TrmlRow& in, std::string* why) {
     r.def = std::isfinite(in.value) ? in.value : 0;
     r.def = r.value = r.saved = normalise(r, r.def);
     read_saved(m, r);
+    if (r.kind == TRML_KEY && !r.session) r.pad = r.pad_saved = read_saved_pad(m, r.id, 0);
     Hold h(model_lock());
     m.rows.push_back(std::move(r));
     return true;
@@ -171,8 +182,10 @@ void load_page_key(TrmlMod& m, int def) {
     const std::string s = ini_get(m.ini, "settings", PAGE_KEY);
     const int key = s.empty() ? def : key_parse(s);   // ("none": the player took it away)
     if (key < 0) log("%s: setting %s = '%s' is not understood; the default is used", m.id.c_str(), PAGE_KEY, s.c_str());
+    const unsigned chord = read_saved_pad(m, PAGE_KEY, 0);
     Hold h(model_lock());
     m.key = m.key_saved = key < 0 ? def : key;
+    m.pad = m.pad_saved = chord;
 }
 
 int page_key(const TrmlMod& m) { return m.state == MOD_LOADED ? m.key : 0; }
@@ -180,6 +193,47 @@ int page_key(const TrmlMod& m) { return m.state == MOD_LOADED ? m.key : 0; }
 void set_page_key(TrmlMod& m, int key) {
     Hold h(model_lock());
     m.key = key_valid(key);
+}
+
+unsigned page_pad(const TrmlMod& m) { return m.state == MOD_LOADED ? m.pad : 0; }
+
+void set_page_pad(TrmlMod& m, unsigned chord) {
+    Hold h(model_lock());
+    m.pad = pad_valid(chord);
+}
+
+void default_pad(TrmlMod& m, const char* id, unsigned chord) {
+    const int i = find_row(m, id);
+    if (i < 0 || m.rows[i].kind != TRML_KEY) return;
+    const unsigned now = read_saved_pad(m, id, chord);
+    Hold h(model_lock());
+    m.rows[i].pad_def = chord;
+    m.rows[i].pad = m.rows[i].pad_saved = now;
+}
+
+void change_pad(TrmlMod& m, int row, unsigned chord) {
+    Hold h(model_lock());
+    if (row < 0 || row >= static_cast<int>(m.rows.size())) return;
+    Row& r = m.rows[row];
+    if (r.kind == TRML_KEY && r.enabled) r.pad = pad_valid(chord);
+}
+
+unsigned menu_pad() {
+    if (mods().empty()) return 0;
+    const int i = find_row(mods()[0], "menu_key");
+    return i < 0 ? 0 : mods()[0].rows[i].pad;
+}
+
+int best_pad(unsigned held, unsigned fresh, bool menu) {
+    int best = menu ? pad_rank(menu_pad(), held, fresh) : -1;
+    for (const TrmlMod& m : mods()) {
+        if (m.state != MOD_LOADED) continue;
+        if (menu) best = std::max(best, pad_rank(m.pad, held, fresh));
+        if (&m == &mods()[0]) continue;
+        for (const Row& r : m.rows)
+            if (r.kind == TRML_KEY) best = std::max(best, pad_rank(r.pad, held, fresh));
+    }
+    return best;
 }
 
 int best_rank(int vk, int held, bool menu) {
@@ -304,13 +358,18 @@ void save_all() {
         for (TrmlMod& m : mods()) {
             if (m.ini.empty()) continue;
             for (Row& r : m.rows) {
+                if (r.pad != r.pad_saved && !r.session) {
+                    todo.push_back({m.ini, PAD + r.id, stored_pad(r.pad)});
+                    r.pad_saved = r.pad;
+                }
                 if (r.session || !has_value(r.kind) || r.value == r.saved) continue;
                 todo.push_back({m.ini, r.id, stored(r)});
                 r.saved = r.value;
             }
-            if (m.key == m.key_saved) continue;
-            todo.push_back({m.ini, PAGE_KEY, stored_key(m.key)});
+            if (m.key != m.key_saved) todo.push_back({m.ini, PAGE_KEY, stored_key(m.key)});
+            if (m.pad != m.pad_saved) todo.push_back({m.ini, std::string(PAD) + PAGE_KEY, stored_pad(m.pad)});
             m.key_saved = m.key;
+            m.pad_saved = m.pad;
         }
     }
     for (const Item& t : todo)
@@ -321,9 +380,11 @@ void save_all() {
 void write_missing(TrmlMod& m) {
     {
         Hold h(model_lock());
-        for (Row& r : m.rows)
+        for (Row& r : m.rows) {
             if (!r.session && has_value(r.kind) && ini_get(m.ini, "settings", r.id.c_str()).empty())
                 r.saved = std::nan("");   // (unlike any value: save_all writes it)
+            if (!r.session && r.kind == TRML_KEY && ini_get(m.ini, "settings", (PAD + r.id).c_str()).empty()) r.pad_saved = ~0u;
+        }
     }
     save_all();
 }
@@ -342,16 +403,18 @@ std::wstring value_text(const TrmlMod& m, const Row& r) {
     }
 }
 
-std::wstring key_user(const TrmlMod& m, int row) {
+std::wstring key_user(const TrmlMod& m, int row, bool pad) {
     if (row >= 0 && m.rows[row].kind != TRML_KEY) return {};
-    const double vk = row < 0 ? page_key(m) : m.rows[row].value;
+    const auto key_of = [pad](const Row& r) { return pad ? static_cast<double>(r.pad) : r.value; };
+    const auto page_of = [pad](const TrmlMod& o) { return static_cast<double>(pad ? o.pad : static_cast<unsigned>(o.key)); };
+    const double vk = row >= 0 ? key_of(m.rows[row]) : m.state == MOD_LOADED ? page_of(m) : 0;
     if (vk <= 0) return {};
     for (const TrmlMod& o : mods()) {
         if (o.state != MOD_LOADED) continue;
         for (size_t i = 0; i < o.rows.size(); ++i)
-            if (o.rows[i].kind == TRML_KEY && o.rows[i].value == vk && !(&o == &m && static_cast<int>(i) == row))
+            if (o.rows[i].kind == TRML_KEY && key_of(o.rows[i]) == vk && !(&o == &m && static_cast<int>(i) == row))
                 return say(o, o.title) + L" \u203A " + say(o, o.rows[i].label);
-        if (o.key == vk && !(&o == &m && row < 0)) return say(o, o.title) + L" \u203A " + str(S_PAGE_KEY);
+        if (page_of(o) == vk && !(&o == &m && row < 0)) return say(o, o.title) + L" \u203A " + str(S_PAGE_KEY);
     }
     return {};
 }

@@ -12,6 +12,7 @@
 
 #include "../sdk/trml.h"
 #include "../common/util.h"
+#include "pad.h"
 
 namespace trml {
 
@@ -33,6 +34,7 @@ struct Row {
     std::wstring label, desc, unit;       // (all texts as the mod gave them: say() when they are shown)
     std::vector<std::wstring> options;
     double value = 0, def = 0, saved = 0, lo = 0, hi = 1, step = 0;
+    unsigned pad = 0, pad_def = 0, pad_saved = 0;   // a key's other one, on the controller (pad.h); the mod does not know of it
     TrmlChangeFn on_change = nullptr;
     TrmlPressFn on_press = nullptr;
     void* user = nullptr;
@@ -54,6 +56,7 @@ struct TrmlMod {
     std::vector<trml::Row> rows;
     std::wstring ini;          // its settings file
     int key = 0, key_saved = 0;   // opens its page in the menu, 0 = none (page_key)
+    unsigned pad = 0, pad_saved = 0;   // the same on the controller (page_pad)
     trml::Words words[trml::LANGS];
     TrmlTickFn tick = nullptr;
     void* tick_user = nullptr;
@@ -72,9 +75,15 @@ int find_row(const TrmlMod& m, const char* id);       // -1 = none
 void load_page_key(TrmlMod& m, int def = 0);          // the saved one, once the mod has described its rows
 int page_key(const TrmlMod& m);                       // the key that opens its page, 0 = none (lock held)
 void set_page_key(TrmlMod& m, int key);
+unsigned page_pad(const TrmlMod& m);                  // and the same for the controller
+void set_page_pad(TrmlMod& m, unsigned chord);
+void default_pad(TrmlMod& m, const char* id, unsigned chord);   // of a key row that was just added: until the player sets another
+void change_pad(TrmlMod& m, int row, unsigned chord);           // by the player, any thread
+unsigned menu_pad();                                  // opens the menu (lock held)
 // A press of vk with `held`: the highest key_rank among all the keys that are set. With Ctrl+L set for something, L with Ctrl
 // held is only that; else it is still L (Ctrl and Alt are keys of the game). menu: also its own keys. (lock held)
 int best_rank(int vk, int held, bool menu);
+int best_pad(unsigned held, unsigned fresh, bool menu);   // the same for the controller: pad_rank
 double normalise(const Row& r, double v);             // inside its range, on its steps
 
 double value_of(TrmlMod& m, const char* id);
@@ -94,6 +103,7 @@ void fail(TrmlMod& m, const std::string& why);        // switched off for the re
 void save_all();                                       // writes the values that changed
 void write_missing(TrmlMod& m);                        // the values its file does not have yet, to be edited by hand
 std::wstring value_text(const TrmlMod& m, const Row& r);   // as the menu shows it (the caller holds the lock)
-std::wstring key_user(const TrmlMod& m, int row);     // another row with the same key: "Mod: row", else "" (lock held); row -1: its page's key
+// Another row with the same key: "Mod: row", else "" (lock held). row -1: its page's key; pad: on the controller.
+std::wstring key_user(const TrmlMod& m, int row, bool pad = false);
 
 }  // namespace trml

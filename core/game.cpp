@@ -45,6 +45,8 @@ bool g_held = false;            // game thread: the last control phase that had 
 int32_t g_frame_frac = 0;       // game thread: what the exe has written for the next picture (draw_hook)
 uint32_t g_ignore = 0;          // game thread: held keys the game is not to see until let go
 bool g_was_shut = false;        // game thread: at the last poll, or the last held control phase (which polls nothing)
+ULONGLONG g_since[32] = {};     // game thread: when each input of the game began, 0 while it is not held
+constexpr uint32_t WAYS = 0xF;  // forward, back, left, right
 
 void lara_control_hook(uintptr_t arg) {
     run_ticks(TRML_TICK_PRE);
@@ -93,6 +95,20 @@ int draw_hook() {
 std::atomic<PollFn> g_poll{nullptr};       // what the table held before ours
 std::atomic<PollFn> g_exe_poll{nullptr};   // the first one found: the exe's own
 
+// The inputs of the game that a button of the controller has just begun, where that button is a mod's or the menu's (keys.h). Not the
+// ways she walks: a stick may be held meanwhile.
+uint32_t begun(uint32_t f) {
+    const ULONGLONG now = GetTickCount64();
+    const bool taken = pad_taken();
+    uint32_t got = 0;
+    for (int i = 0; i < 32; ++i) {
+        if (!(f >> i & 1)) g_since[i] = 0;
+        else if (!g_since[i]) g_since[i] = now;
+        if (taken && g_since[i] && now - g_since[i] < 150) got |= 1u << i;
+    }
+    return got & ~WAYS;
+}
+
 uint32_t poll_hook(void* block, int demo) {
     // Another mod may wrap the same entry again and again, each then calling the other: the second time round goes
     // straight to the exe.
@@ -115,6 +131,9 @@ uint32_t poll_hook(void* block, int demo) {
         if (uint8_t* t = at<uint8_t*>(which->iface)) *reinterpret_cast<int32_t*>(t + IFACE_HOTKEY) = -1;
     } else {
         if (g_was_shut) g_ignore |= f;
+        g_ignore |= begun(f);
+        if (pad_taken())   // (a medipack on the pad)
+            if (uint8_t* t = at<uint8_t*>(which->iface)) *reinterpret_cast<int32_t*>(t + IFACE_HOTKEY) = -1;
         g_ignore &= f;
         f &= ~g_ignore;
     }

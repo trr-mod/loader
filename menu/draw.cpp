@@ -384,6 +384,17 @@ void cap(const Ctx& c, const RectF& r, const Accent& ac, int back, const Color& 
     frame(c, r, edge, c.L(1));
 }
 
+// Around a button of the controller: a circle, or longer for a longer name.
+void round_cap(const Ctx& c, const RectF& r, const Accent& ac) {
+    if (g_classic) return cap(c, r, ac, 0, ac.base, false);
+    GraphicsPath p;
+    pill_path(&p, r.X, r.Y, r.Width, r.Height);
+    SolidBrush b(with_alpha(ac.base, 40));
+    c.g->FillPath(&b, &p);
+    Pen pen(with_alpha(ac.base, 170), c.L(1.2f));
+    c.g->DrawPath(&pen, &p);
+}
+
 // A switch, 50 x 24 at the design size, in the page's colour.
 void switch_(const Ctx& c, float x, float y, bool on, const Accent& ac, bool dim) {
     const float w = c.L(50), h = c.L(24), k = c.L(16);
@@ -437,24 +448,38 @@ bool has_symbol(const wchar_t* s) {
 }
 
 struct KeyHint {
-    const wchar_t* key;
+    std::wstring key;
     std::wstring what;
     int nav;   // the Nav a click on it does, -1 none
+    bool round = false;   // a button of the controller: with a line around it
 };
+KeyHint button(const View& v, unsigned which, const std::wstring& what, int nav) { return {pad_name(which, v.pad), what, nav, true}; }
 // "Key  what    Key  what" on one line; right: it ends at x.
 // Returns its other end.
 float keyline(const Ctx& c, const std::vector<KeyHint>& parts, float x, float y, bool right, const Accent& ac, float size) {
     const Face body(g_body, c.L(size)), disp(g_disp, c.L(size));
     const float gap = c.L(size * 0.5f), apart = c.L(size * 1.4f);
-    auto font = [&](const wchar_t* k) -> const Face& { return has_symbol(k) ? body : disp; };
+    auto font = [&](const KeyHint& p) -> const Face& { return p.round || has_symbol(p.key.c_str()) ? body : disp; };
+    const float high = c.L(size * 1.55f);                // of a button: as wide, or wider
+    auto key_w = [&](const KeyHint& p) {
+        const float w = text_w(c, p.key.c_str(), font(p));
+        return !p.round ? w : p.key.size() == 1 ? high : std::max(high, w + c.L(size * 0.8f));
+    };
     if (right) {
-        for (const KeyHint& p : parts) x -= text_w(c, p.key, font(p.key)) + gap + text_w(c, p.what.c_str(), body);
+        for (const KeyHint& p : parts) x -= key_w(p) + gap + text_w(c, p.what.c_str(), body);
         x -= apart * (parts.size() - 1);
     }
     const float start = x;
     for (const KeyHint& p : parts) {
         const float x0 = x;
-        x = text(c, p.key, font(p.key), ac.base, x, y) + gap;
+        if (p.round) {
+            const float w = key_w(p);
+            round_cap(c, RectF(x, y + c.L(size * 0.67f) - high / 2, w, high), ac);
+            text(c, p.key.c_str(), font(p), ac.hi, x + w / 2, y, 1);
+            x += w + gap;
+        } else {
+            x = text(c, p.key.c_str(), font(p), ac.base, x, y) + gap;
+        }
         x = text(c, p.what.c_str(), body, g_theme.muted, x, y);
         if (p.nav >= 0) add_hit(RectF(x0 - c.L(6), y - c.L(6), x - x0 + c.L(12), c.L(size * 1.9f)), HIT_NAV, p.nav);
         x += apart;
@@ -549,11 +574,19 @@ void hub_bg(const Ctx& c, const View& v) {
     fill(c, RectF(c.X(x0), c.Y(l.end + 12), c.L(x1 - x0), c.L(1)), with_alpha(ac.base, 51));
     std::vector<KeyHint> keys = {{L"\u2191\u2193", str(S_SELECT), -1}, {L"Enter", str(S_OPEN), NAV_ENTER}};
     const HubKeys can = hub_keys(v);
+    KeyHint back = {L"Esc", str(can == KEYS_WAITING ? S_CANCEL : S_CLOSE), NAV_BACK};
+    if (v.pad) {
+        back = button(v, PAD_B, back.what, NAV_BACK);
+        keys.back() = button(v, PAD_A, str(S_OPEN), NAV_ENTER);
+        keys.push_back(button(v, PAD_Y, str(S_PAD_KEY), NAV_KEY));
+        if (can == KEYS_REMOVE) keys.push_back(button(v, PAD_X, str(S_REMOVE), NAV_UNPAD));
+    } else {
+        keys.push_back({L"Shift", str(S_KEY), -1});
+        if (can == KEYS_REMOVE) keys.push_back({str(S_DELETE), str(S_REMOVE), -1});
+    }
     if (can == KEYS_WAITING) keys.clear();   // (only the key, or Esc)
-    else keys.push_back({L"Shift", str(S_KEY), -1});
-    if (can == KEYS_REMOVE) keys.push_back({str(S_DELETE).c_str(), str(S_REMOVE), -1});
     const float to = keys.empty() ? c.X(x0) : keyline(c, keys, c.X(x0), c.Y(l.end + 30), false, ac, 19);
-    if (keyline(c, {{L"Esc", str(can == KEYS_WAITING ? S_CANCEL : S_CLOSE), NAV_BACK}}, c.X(x1), c.Y(l.end + 30), true, ac, 19) < to + c.L(12)) cut(L"keys line", v.title);
+    if (keyline(c, {back}, c.X(x1), c.Y(l.end + 30), true, ac, 19) < to + c.L(12)) cut(L"keys line", v.title);
 }
 
 void hub_fg(const Ctx& c, const View& v) {
@@ -642,8 +675,9 @@ bool row_shown(const PageLayout& l, size_t i) { return l.y[i] >= l.top - 0.5f &&
 bool settable(const View& v) {  // some row has a value to change
     return std::any_of(v.rows.begin(), v.rows.end(), [](const RowView& r) { return r.kind <= TRML_KEY; });
 }
+const RowView* selected(const View& v) { return v.sel >= 0 && v.sel < static_cast<int>(v.rows.size()) ? &v.rows[v.sel] : nullptr; }
 bool movable(const View& v) {   // the selected row
-    return v.sel >= 0 && v.sel < static_cast<int>(v.rows.size()) && v.rows[v.sel].movable;
+    return selected(v) && selected(v)->movable;
 }
 
 void page_bg(const Ctx& c, const View& v) {
@@ -664,11 +698,20 @@ void page_bg(const Ctx& c, const View& v) {
     hrule(c, x0, c.Y(l.top - 20), w, ac.base, ac.dim);
     fill(c, RectF(x0, c.Y(l.end + 10), w, c.L(1)), with_alpha(ac.base, 60));
     const float foot = c.Y(l.foot + 12);
-    const KeyHint third = movable(v) ? KeyHint{L"Shift \u2191\u2193", str(S_MOVE), -1} : KeyHint{L"R", str(S_DEFAULTS), NAV_DEFAULTS};
+    const RowView* const on = selected(v);
+    const bool key = v.pad && on && on->kind == TRML_KEY;   // (there the arrows change nothing)
+    KeyHint second = {L"\u2190\u2192", str(S_CHANGE), -1}, back = {L"Esc", str(v.direct ? S_CLOSE : S_BACK), NAV_BACK};
+    KeyHint third = movable(v) ? KeyHint{L"Shift \u2191\u2193", str(S_MOVE), -1} : KeyHint{L"R", str(S_DEFAULTS), NAV_DEFAULTS};
+    if (v.pad) {
+        back = button(v, PAD_B, back.what, NAV_BACK);
+        if (movable(v)) third.key = pad_name(PAD_LB, v.pad) + L" " + pad_name(PAD_RB, v.pad), third.round = true;
+        else third = key && on->bound ? button(v, PAD_X, str(S_REMOVE), NAV_UNPAD) : button(v, PAD_Y, str(S_DEFAULTS), NAV_DEFAULTS);
+        if (key) second = button(v, PAD_A, str(S_CHANGE), NAV_ENTER);
+    }
     std::vector<KeyHint> keys = {{L"\u2191\u2193", str(S_SELECT), -1}};
-    if (settable(v)) keys.insert(keys.end(), {{L"\u2190\u2192", str(S_CHANGE), -1}, third});
+    if (settable(v)) keys.insert(keys.end(), {second, third});
     const float to = keyline(c, keys, x0, foot, false, ac, 17);
-    if (keyline(c, {{L"Esc", str(v.direct ? S_CLOSE : S_BACK), NAV_BACK}}, x0 + w, foot, true, ac, 17) < to + c.L(12)) cut(L"keys line", third.what);
+    if (keyline(c, {back}, x0 + w, foot, true, ac, 17) < to + c.L(12)) cut(L"keys line", third.what);
 }
 
 void page_fg(const Ctx& c, const View& v) {
@@ -792,7 +835,9 @@ std::wstring layer_key(const View& v) {
     } else {
         for (const RowView& r : v.rows) k += r.kind == TRML_HEADING ? L'h' : L'r';
         if (bare(v)) k += v.plain ? L'p' : L'b';
+        if (v.pad && selected(v) && selected(v)->kind == TRML_KEY) k += selected(v)->bound ? L'x' : L'a';
     }
+    k += std::to_wstring(v.pad);
     return k;
 }
 

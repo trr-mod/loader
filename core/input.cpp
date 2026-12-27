@@ -11,37 +11,6 @@ namespace trml {
 
 namespace {
 
-// ---- the pad (XInput) ----
-
-bool xinput_pad(Pad* out) {
-    struct State { DWORD packet; WORD buttons; BYTE lt, rt; SHORT lx, ly, rx, ry; };
-    using GetStateFn = DWORD(WINAPI*)(DWORD, State*);
-    static const auto get = [] {
-        HMODULE x = LoadLibraryExW(L"xinput1_4.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-        return x ? reinterpret_cast<GetStateFn>(reinterpret_cast<void*>(GetProcAddress(x, "XInputGetState"))) : nullptr;
-    }();
-    if (!get) return false;
-    // Asking an empty slot is slow: they are looked at one at a time, twice a second.
-    static Lock lock;
-    static int slot = -1, look = 0;
-    static ULONGLONG next = 0;
-    Hold h(lock);
-    State s = {};
-    if (slot < 0) {
-        const ULONGLONG now = GetTickCount64();
-        if (now < next) return false;
-        next = now + 500;
-        look = (look + 1) % 4;
-        if (get(static_cast<DWORD>(look), &s) != ERROR_SUCCESS) return false;
-        slot = look;
-    } else if (get(static_cast<DWORD>(slot), &s) != ERROR_SUCCESS) {
-        slot = -1;
-        return false;
-    }
-    *out = {s.buttons, s.lx, s.ly, s.rx, s.ry, s.lt, s.rt};
-    return true;
-}
-
 // ---- the mouse ----
 
 std::atomic<int> g_owner{MOUSE_FREE};
@@ -119,7 +88,7 @@ bool start_mouse() {   // the first time it is taken
 }  // namespace
 
 Input& input() {
-    static Input i = {GetAsyncKeyState, xinput_pad, true};
+    static Input i = {GetAsyncKeyState, read_pad, true};
     return i;
 }
 
