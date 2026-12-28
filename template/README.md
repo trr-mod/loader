@@ -1,13 +1,13 @@
 # @TITLE@
 
 (What the mod does, in a sentence or two. A picture or a GIF helps.) A mod for
-TR Mod Loader and **Tomb Raider I-III Remastered**.
+[TR Mod Loader](https://github.com/trr-mod/loader) and **Tomb Raider I-III Remastered**.
 
 Version 0.1. For the Steam build 25209630 of the game, on Windows.
 
 ## Install
 
-You need **TR Mod Loader @LOADER@ or later** first. Then, with the game closed:
+You need [TR Mod Loader](https://github.com/trr-mod/loader) **@LOADER@ or later** first. Then, with the game closed:
 
 1. Download the zip from [Releases](../../releases/latest) and extract it anywhere but in the game's folder.
 2. Copy what is in `dist\1` into the game's folder `1` for Tomb Raider I, `dist\2` into `2` for II, `dist\3` into `3` for III. `@NAME@.dll` ends
@@ -29,8 +29,12 @@ All you need is PowerShell 7.
     .\build.ps1          # makes @NAME@.dll in dist\1\mods, dist\2\mods and dist\3\mods
     .\build.ps1 -Test    # makes it and runs the tests
 
-The compiler is the one of `tr-mod-loader`, if that repository is in the folder beside this one and already has it. Otherwise it is downloaded
-into `.toolchain\` (about 180 MB, 700 on disk). It installs nothing: to get rid of it, delete the folder.
+The first time, the compiler is downloaded into `.toolchain\` (about 180 MB, 700 on disk). It installs nothing: to get rid of it, delete the folder.
+
+The loader's repository is not needed to build. If it is beside this one, in a folder called exactly `tr-mod-loader`, its compiler is used when it
+already has it, and once it is built the tests that need it run too:
+
+    git clone https://github.com/trr-mod/loader tr-mod-loader
 
 The test loads the mod in the loader, beside a copy of the game that is never started. It needs the game (its folder is only read) and
 `tr-mod-loader`, built; if something is missing it is skipped.

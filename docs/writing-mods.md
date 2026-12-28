@@ -16,8 +16,10 @@ plain C interface.
 
 ## Start a new mod
 
-With PowerShell 7, in the loader's repository:
+You need PowerShell 7 and the loader's repository, in a folder called `tr-mod-loader`: it is the name the mods look for beside their own.
 
+    git clone https://github.com/trr-mod/loader tr-mod-loader
+    cd tr-mod-loader
     .\tools\new-mod.ps1 -Name torch -Title 'Torch' -Author 'me'
 
 This makes the repository `tr-mod-torch` beside this one, from [template](../template): a mod that builds at once, with a page in the menu, a
@@ -25,7 +27,7 @@ switch and a counter, plus its tests, the SDK, the script that publishes it on G
 
     .\build.ps1 -Test
 
-The name can only have a-z, 0-9 and _. A folder that already exists is not touched.
+The name can only have a-z, 0-9 and _, and starts with a letter. A folder that already exists is not touched.
 
 For a quick trial you do not need a repository. Write `mods\<name>\<name>.cpp` here, and `build.ps1` makes `<name>.dll` of it in the `mods`
 folders of `dist\1`, `dist\2` and `dist\3`.

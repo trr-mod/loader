@@ -7,7 +7,7 @@ Copy a mod into a folder, press **F11**, switch it on: that is all.
 
 Version 1.0.0. For the Steam build 25209630 of the game, on Windows.
 
-**[Download](../../releases/latest)** · [Install](#install) · [Mods](#mods) · [Using the menu](#using-the-menu) · [Troubleshooting](#troubleshooting) · [Write a mod](docs/writing-mods.md)
+**[Download](https://github.com/trr-mod/loader/releases/latest)** · [Install](#install) · [Mods](#mods) · [Using the menu](#using-the-menu) · [Troubleshooting](#troubleshooting) · [Write a mod](docs/writing-mods.md)
 
 ## What it does
 
@@ -22,12 +22,12 @@ Version 1.0.0. For the Steam build 25209630 of the game, on Windows.
 
 | Mod | What it adds |
 |---|---|
-| [Map](../../../tr-mod-map) | a map and a minimap that fill in as Lara explores |
-| [Cheats](../../../tr-mod-cheats) | god mode, flying, infinite ammo and more, each with its switch |
-| [Flashlight](../../../tr-mod-flashlight) | a lamp on Lara's backpack that really lights up the level |
-| [HUD Enhanced](../../../tr-mod-hud) | clock, best times, counters, numbers on the bars, damage numbers |
-| [Level Selector](../../../tr-mod-levels) | starts any level you have completed, from its beginning |
-| [Outfits Extended](../../../tr-mod-outfits) | all of the game's outfits at any time, and new ones beside them |
+| [Map](https://github.com/trr-mod/map) | a map and a minimap that fill in as Lara explores |
+| [Cheats](https://github.com/trr-mod/cheats) | god mode, flying, infinite ammo and more, each with its switch |
+| [Flashlight](https://github.com/trr-mod/flashlight) | a lamp on Lara's backpack that really lights up the level |
+| [HUD Enhanced](https://github.com/trr-mod/hud-enhanced) | clock, best times, counters, numbers on the bars, damage numbers |
+| [Level Selector](https://github.com/trr-mod/level-selector) | starts any level you have completed, from its beginning |
+| [Outfits Extended](https://github.com/trr-mod/outfits-extended) | all of the game's outfits at any time, and new ones beside them |
 
 Each one is a separate download. To make your own, see [Writing a mod](docs/writing-mods.md).
 
@@ -36,7 +36,8 @@ Each one is a separate download. To make your own, see [Writing a mod](docs/writ
 Each of the three games has its own folder, `1`, `2` or `3`, and its own copy of the loader: install it in the ones you want.
 To find them in Steam: right click on the game, *Manage*, *Browse local files*.
 
-1. Close the game. Download the zip from [Releases](../../releases/latest) and extract it anywhere but in the game's folder.
+1. Close the game. Download the zip from [Releases](https://github.com/trr-mod/loader/releases/latest) and extract it anywhere but in the
+   game's folder.
 2. In the game's folder `1`, rename `tomb1.dll` to `tomb1_orig.dll`. (Skip this if `tomb1_orig.dll` is already there.)
 3. Copy **everything** in `dist\1` into the folder `1`.
 4. Start the game and press **F11**.
@@ -90,7 +91,8 @@ only **Loader and mods** has one, `Shift+F11`. If a key is already taken, the me
 
 ### Controller
 
-Every key can also have a button, or up to three pressed together, such as LB + Y: hold them, then let go. The menu shows keys or buttons depending on what you are
+Every key can also have a button, or up to three pressed together, such as LB + Y: hold them, then let go. The menu shows keys or buttons
+depending on what you are
 using, with the names of your controller.
 
 <p align="center"><img src="docs/controller.gif" width="400" alt="The same page with keyboard, Xbox and PlayStation names"></p>
@@ -138,9 +140,9 @@ map.dll=1
 other.dll=0
 ```
 
-- With `core-menu.dll=0` there is no menu, and the mods still work: their settings are in `mods\<name>.ini`.
+- With `core-menu.dll=0` there is no menu, and the mods still work: their settings are in `mods`, in an `.ini` file for each.
 - With everything at `0` nothing is loaded and the game is the original one.
-- The settings of a mod you delete stay in `mods\<name>.ini`, in case you put it back.
+- The settings of a mod you delete stay in its `.ini` file, in case you put it back.
 - Buttons are written `LS RS LB RB LT RT View Menu Up Down Left Right A B X Y`, joined with `+`, whatever controller you have.
 
 </details>
