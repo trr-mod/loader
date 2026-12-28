@@ -38,7 +38,7 @@ Not loaded = Nenačítané
 Version: = Verzia:
 Author: = Autor:
 It does not use this menu, so it has no page here. = Nepoužíva túto ponuku, preto tu nemá stránku.
-Once it is off, only loader.ini brings it back: menu.dll=1 under [mods]. = Po vypnutí ju vráti iba loader.ini: menu.dll=1 v časti [mods].
+Once it is off, only loader.ini brings it back: core-menu.dll=1 under [mods]. = Po vypnutí ju vráti iba loader.ini: core-menu.dll=1 v časti [mods].
 Not running: = Nebeží:
 Start the game again to apply the changes. = Zmeny sa prejavia po reštarte hry.
 Move = Presunúť

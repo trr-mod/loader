@@ -16,7 +16,6 @@ const Language& language(int i);   // 0..LANGS-1, in the order of the game's own
 int lang();                        // now. Any thread
 void lang_refresh(int game_language);   // from every tick: the player's choice on the loader's page, else the game's
 int windows_language();
-std::vector<int> lang_choices();   // the languages in the order of the page's options after "as in the game"
 
 void load_words(TrmlMod& m, HMODULE dll);       // at the start; dll may have been opened as a data file
 

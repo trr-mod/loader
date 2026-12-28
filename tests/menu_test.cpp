@@ -166,6 +166,16 @@ static void page_in_page(const std::wstring& dir) {
     set_value(d, "deep", 30);
     save_all();
     CHECK(ini_get(d.ini, "settings", "deep") == "30" && ini_get(d.ini, "settings", "more").empty());
+    // A file that cannot be written now: what has changed is saved the next time.
+    set_value(d, "deep", 40);
+    CHECK(SetFileAttributesW(d.ini.c_str(), FILE_ATTRIBUTE_READONLY));
+    save_all();
+    CHECK(ini_get(d.ini, "settings", "deep") == "30");
+    CHECK(SetFileAttributesW(d.ini.c_str(), FILE_ATTRIBUTE_NORMAL));
+    save_all();
+    CHECK(ini_get(d.ini, "settings", "deep") == "40");
+    set_value(d, "deep", 30);
+    save_all();
 
     // A long one, only to read: no key that changes something is shown; the wheel; its last row, and back again to a list that is short.
     for (int i = 0; i < 2; ++i) m.nav(NAV_DOWN);

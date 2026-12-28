@@ -38,7 +38,7 @@ Not loaded = Inte laddad
 Version: = Version:
 Author: = Upphovsman:
 It does not use this menu, so it has no page here. = Den använder inte den här menyn och har därför ingen sida här.
-Once it is off, only loader.ini brings it back: menu.dll=1 under [mods]. = När den är av kan bara loader.ini få tillbaka den: menu.dll=1 under [mods].
+Once it is off, only loader.ini brings it back: core-menu.dll=1 under [mods]. = När den är av kan bara loader.ini få tillbaka den: core-menu.dll=1 under [mods].
 Not running: = Körs inte:
 Start the game again to apply the changes. = Starta om spelet för att ändringarna ska gälla.
 Move = Flytta

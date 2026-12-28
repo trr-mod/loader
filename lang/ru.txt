@@ -38,7 +38,7 @@ Not loaded = Не загружен
 Version: = Версия:
 Author: = Автор:
 It does not use this menu, so it has no page here. = Он не использует это меню, поэтому страницы здесь нет.
-Once it is off, only loader.ini brings it back: menu.dll=1 under [mods]. = Если его выключить, вернуть можно только через loader.ini: menu.dll=1 в разделе [mods].
+Once it is off, only loader.ini brings it back: core-menu.dll=1 under [mods]. = Если его выключить, вернуть можно только через loader.ini: core-menu.dll=1 в разделе [mods].
 Not running: = Не работает:
 Start the game again to apply the changes. = Перезапустите игру, чтобы применить изменения.
 Move = Сдвинуть

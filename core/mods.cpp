@@ -203,8 +203,6 @@ void own_settings() {
     r.value = VK_F11;
     add(r);
     default_pad(me, "menu_key", PAD_LS | PAD_RS);
-    // (until 0.15 there was only a switch for it)
-    if (ini_get(me.ini, "settings", "pad") == "0" && ini_get(me.ini, "settings", "pad-menu_key").empty()) change_pad(me, find_row(me, "menu_key"), 0);
     const std::string automatic = utf8(kEnglish[S_PAD_AUTO]);
     const char* const names_of[] = {automatic.c_str(), "Xbox", "PlayStation"};   // (after the first as PadNames)
     r.kind = TRML_CHOICE;
@@ -216,7 +214,7 @@ void own_settings() {
     r.value = 0;
     add(r);
     std::vector<std::string> names = {utf8(kEnglish[S_LANG_AUTO])};
-    for (int l : lang_choices()) names.push_back(utf8(language(l).name));
+    for (int l = 0; l < LANGS; ++l) names.push_back(utf8(language(l).name));
     std::vector<const char*> langs;
     for (const std::string& n : names) langs.push_back(n.c_str());
     r.kind = TRML_CHOICE;
@@ -283,6 +281,7 @@ bool start_mods(const TrmlBoot& boot) {
         }
         if (FARPROC start = GetProcAddress(f.dll, "trml_menu_start")) {
             m.kind = KIND_MENU;
+            m.name = L"Core Menu";
             m.state = MOD_LOADED;
             if (!menu) {
                 menu = reinterpret_cast<TrmlMenuStartFn>(reinterpret_cast<void*>(start));

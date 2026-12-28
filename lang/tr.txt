@@ -38,7 +38,7 @@ Not loaded = Yüklenmedi
 Version: = Sürüm:
 Author: = Yapımcı:
 It does not use this menu, so it has no page here. = Bu menüyü kullanmadığı için burada sayfası yok.
-Once it is off, only loader.ini brings it back: menu.dll=1 under [mods]. = Kapatılırsa yalnızca loader.ini ile geri gelir: [mods] altında menu.dll=1.
+Once it is off, only loader.ini brings it back: core-menu.dll=1 under [mods]. = Kapatılırsa yalnızca loader.ini ile geri gelir: [mods] altında core-menu.dll=1.
 Not running: = Çalışmıyor:
 Start the game again to apply the changes. = Değişikliklerin uygulanması için oyunu yeniden başlat.
 Move = Taşı

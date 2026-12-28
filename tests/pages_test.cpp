@@ -76,7 +76,7 @@ int wmain(int argc, wchar_t** argv) {
         const std::wstring to = dir + L"\\mods\\" + names[i - 4];
         CHECK(CopyFileW(argv[i], to.c_str(), TRUE));
         // (the menu's own DLL, which only has a line in the list, stays off)
-        const bool on = names[i - 4] != L"menu.dll";
+        const bool on = names[i - 4] != L"core-menu.dll";
         files.push_back({names[i - 4].c_str(), on ? LoadLibraryW(to.c_str()) : nullptr, on, 0});
         CHECK(!on || files.back().dll);
     }
@@ -141,7 +141,6 @@ int wmain(int argc, wchar_t** argv) {
     std::vector<std::wstring> cuts;
     note_cuts(&cuts);
     std::set<std::wstring> seen;
-    const std::vector<int> choices = lang_choices();
     // 4:3 is the narrowest there is; the text is as large as the height says.
     const struct { int w, h; const wchar_t* tag; } sizes[] = {{1920, 1080, L""}, {1024, 768, L"_small"}, {2560, 1440, L"_large"}};
     std::vector<uint32_t> px(2560 * 1440);
@@ -155,7 +154,7 @@ int wmain(int argc, wchar_t** argv) {
             for (const wchar_t* s : kEnglish)
                 if (!own.words[l].count(s)) g_missing.insert(wide(code) + L", loader: " + s);
             for (const TrmlMod& m : mods()) {
-                for (const std::wstring* s : {&m.title, &m.desc, &m.about}) want(m, *s, code);
+                for (const std::wstring* s : {&m.title, &m.desc, &m.about}) want(m, s->substr(0, s->find(L'\n')), code);   // (what comes after it the mod puts together)
                 for (const Row& r : m.rows) {
                     if (r.user && &m == &own) continue;    // a file: its mod's name
                     want(m, r.label, code);
@@ -239,7 +238,7 @@ int wmain(int argc, wchar_t** argv) {
         Hold h(model_lock());
         TrmlMod& own = mods()[0];
         const Row& r = own.rows[static_cast<size_t>(find_row(own, "language"))];
-        CHECK(r.options.size() == choices.size() + 1 && value_text(own, r) == str(S_LANG_AUTO));
+        CHECK(r.options.size() == LANGS + 1 && value_text(own, r) == str(S_LANG_AUTO));
     }
     for (const auto& s : g_missing) printf("not translated: %s\n", utf8(s).c_str());
     for (const auto& s : seen) printf("does not fit: %s\n", utf8(s).c_str());

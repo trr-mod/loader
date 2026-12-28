@@ -6,6 +6,8 @@
 #include <tuple>
 #include <vector>
 
+#include "dib.h"
+
 namespace trml::classic {
 
 namespace {
@@ -149,14 +151,8 @@ Drawn of_windows(wchar_t c, int em) {
     TEXTMETRICW line = {};
     GetTextExtentPoint32W(dc, &c, 1, &size);
     GetTextMetricsW(dc, &line);
-    BITMAPINFO bi = {};
-    bi.bmiHeader.biSize = sizeof bi.bmiHeader;
-    bi.bmiHeader.biWidth = size.cx + 4;    // (some reach out of their box)
-    bi.bmiHeader.biHeight = -size.cy;
-    bi.bmiHeader.biPlanes = 1;
-    bi.bmiHeader.biBitCount = 32;
-    void* bits = nullptr;
-    if (HBITMAP b = CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &bits, nullptr, 0)) {
+    uint32_t* bits = nullptr;
+    if (HBITMAP b = make_dib(size.cx + 4, size.cy, &bits)) {   // (some reach out of their box)
         const HGDIOBJ was = SelectObject(dc, b);
         SetBkMode(dc, TRANSPARENT);
         SetTextColor(dc, RGB(255, 255, 255));
@@ -168,7 +164,7 @@ Drawn of_windows(wchar_t c, int em) {
         d.h = size.cy;
         d.advance = static_cast<float>(size.cx);
         d.plain = true;
-        for (int i = 0; i < d.w * d.h; ++i) d.px.push_back((static_cast<uint32_t*>(bits)[i] & 0xFF) * 0x01010101u);
+        for (int i = 0; i < d.w * d.h; ++i) d.px.push_back((bits[i] & 0xFF) * 0x01010101u);
         SelectObject(dc, was);
         DeleteObject(b);
     }

@@ -32,7 +32,7 @@ $goal = if ($Test) { 'tests' } else { 'all' }
 if ($LASTEXITCODE) { Write-Host 'BUILD FAILED' -ForegroundColor Red; exit 1 }
 foreach ($n in 1, 2, 3) { Copy-Item loader.ini "dist\$n\loader.ini" }
 foreach ($n in 2, 3) { Copy-Item dist\1\trml.dll "dist\$n\trml.dll" }
-foreach ($m in @('menu') + @($mods | ForEach-Object Name)) { foreach ($n in 2, 3) { Copy-Item "dist\1\mods\$m.dll" "dist\$n\mods\$m.dll" } }
+foreach ($m in @('core-menu') + @($mods | ForEach-Object Name)) { foreach ($n in 2, 3) { Copy-Item "dist\1\mods\$m.dll" "dist\$n\mods\$m.dll" } }
 Write-Host 'built: dist\'
 if (-not $Test) { exit 0 }
 
@@ -61,7 +61,7 @@ if ($own -contains 1) { 'nothing', 'alone', 'badmods' | ForEach-Object { Add-Run
 if ($own.Count -eq 3) { Add-Run 'loader-three' 'loader' @('1', 'three') } else { Skip 'the three games together: their DLLs' }
 # Every page in every language. The mods too, those that are beside this one and built; the pictures stay in build\run-...
 function Get-Built($files) { $files | Where-Object { Test-Path $_ } | ForEach-Object { "`"$((Resolve-Path $_).Path)`"" } }
-$pages = @(Get-Built "$PSScriptRoot\dist\1\mods\menu.dll", "$PSScriptRoot\build\tests\rows.dll") +
+$pages = @(Get-Built "$PSScriptRoot\dist\1\mods\core-menu.dll", "$PSScriptRoot\build\tests\rows.dll") +
     @(Get-Built ('map', 'cheats', 'flashlight' | ForEach-Object { "$PSScriptRoot\..\tr-mod-$_\dist\1\mods\$_.dll" }))
 $more = @(Get-Built ('hud', 'levels', 'outfits' | ForEach-Object { "$PSScriptRoot\..\tr-mod-$_\dist\1\mods\$_.dll" }))   # (they need a game's DLL)
 0, 5, 10, 15 | ForEach-Object { Add-Run "pages-$_" 'pages' (@("$_", '5', '0') + $pages) }   # (five languages each)

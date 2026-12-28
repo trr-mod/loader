@@ -1,10 +1,11 @@
 // The mods and the rows they describe: values, settings files, and the changes on their way to the game thread.
-// No windows, no game access (tests/model_test.cpp).
+// No windows, no game access (tests/menu_test.cpp).
 //
 // The list of mods and each mod's rows are built before the menu thread starts and keep their size and order afterwards (but
-// for the files on the loader's own page, files.h); what changes later (values, enabled, info text, a mod's state) is behind
-// model_lock().
+// for the files on the loader's own page, files.h); what changes later (values, enabled, info text) is behind model_lock(). A mod's
+// state can be read without it.
 #pragma once
+#include <atomic>
 #include <deque>
 #include <map>
 #include <string>
@@ -47,7 +48,7 @@ struct TrmlMod {
     std::wstring file, name, version, author, error;   // error: why it does not run, or could not
     std::wstring about;        // the description in the file's properties
     int kind = trml::KIND_SDK;
-    int state = trml::MOD_OFF;
+    std::atomic<int> state = trml::MOD_OFF;   // ModState
     bool wanted = false;       // switched on in loader.ini at this start
     bool unfit = false;        // it cannot run here, whatever is tried (another game, a newer loader...): it cannot be switched on
     bool describing = false;   // inside trml_mod_init: rows may be added
@@ -100,7 +101,7 @@ void flush_events();
 void run_ticks(int phase);
 void fail(TrmlMod& m, const std::string& why);        // switched off for the rest of the session
 
-void save_all();                                       // writes the values that changed
+void save_all();                                       // writes the values that changed; what cannot be written now, the next time
 void write_missing(TrmlMod& m);                        // the values its file does not have yet, to be edited by hand
 std::wstring value_text(const TrmlMod& m, const Row& r);   // as the menu shows it (the caller holds the lock)
 // Another row with the same key: "Mod: row", else "" (lock held). row -1: its page's key; pad: on the controller.

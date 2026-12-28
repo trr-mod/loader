@@ -38,7 +38,7 @@ Not loaded = 読み込まれていません
 Version: = バージョン：
 Author: = 作者：
 It does not use this menu, so it has no page here. = このメニューを使わないため、ページはありません。
-Once it is off, only loader.ini brings it back: menu.dll=1 under [mods]. = オフにすると、loader.iniの[mods]にmenu.dll=1と書かない限り戻りません。
+Once it is off, only loader.ini brings it back: core-menu.dll=1 under [mods]. = オフにすると、loader.iniの[mods]にcore-menu.dll=1と書かない限り戻りません。
 Not running: = 動作していません：
 Start the game again to apply the changes. = 変更を反映するにはゲームを再起動してください。
 Move = 移動

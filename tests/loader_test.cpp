@@ -98,7 +98,7 @@ static int64_t saves(int64_t) { return 5; }
         copy(L"..\\original" + std::to_wstring(n) + L".dll", tomb + L"_orig.dll");
         const std::wstring own = L"alfa" + std::to_wstring(n) + L".dll";
         copy(tests + L"generic.dll", d + L"mods\\" + own);
-        copy(dist + d + L"mods\\menu.dll", d + L"mods\\menu.dll");
+        copy(dist + d + L"mods\\core-menu.dll", d + L"mods\\core-menu.dll");
         copy(tests + L"rows.dll", d + L"mods\\rows.dll");
         CHECK(trml::list_write(full(d + L"loader.ini"), {{own, true}, {L"rows.dll", true}}));
     }
@@ -130,7 +130,7 @@ static int64_t saves(int64_t) { return 5; }
     for (const char* log : {"1\\loader.log", "2\\loader.log", "3\\loader.log"}) {
         const std::string l = read(log);                // each its own, started once
         CHECK(l.find("TR Mod Loader") != std::string::npos && l.find("TR Mod Loader") == l.rfind("TR Mod Loader"));
-        CHECK(l.find("cannot") == std::string::npos && l.find("menu.dll: new, added to loader.ini, on") != std::string::npos);
+        CHECK(l.find("cannot") == std::string::npos && l.find("core-menu.dll: new, added to loader.ini, on") != std::string::npos);
     }
     // A game whose own file is missing does not keep the others from starting.
     CreateDirectoryW(L"4", nullptr);
@@ -149,7 +149,7 @@ int main(int argc, char** argv) {
     const std::wstring root = L"..\\..\\..\\dist\\", dist = root + n + L"\\", tests = L"..\\..\\tests\\";
     if (mode == "three") three(root, tests);
     CreateDirectoryW(L"mods", nullptr);
-    for (const wchar_t* f : {tomb.c_str(), L"trml.dll", L"loader.ini", L"mods\\menu.dll"})
+    for (const wchar_t* f : {tomb.c_str(), L"trml.dll", L"loader.ini", L"mods\\core-menu.dll"})
         if (mode != "alone" || f == tomb) copy(dist + f, f);
     if (mode != "alone") copy(tests + L"rows.dll", L"mods\\rows.dll");
     copy(L"..\\original" + n + L".dll", tomb_orig);
@@ -160,24 +160,24 @@ int main(int argc, char** argv) {
     if (mode == "normal") {
         for (const wchar_t* g : {L"mods\\zeta.dll", L"mods\\alfa.dll", L"mods\\nuova.dll", L"mods\\a=b.dll"}) copy(tests + L"generic.dll", g);
         CHECK(trml::list_write(ini, {{L"zeta.dll", true}, {L"ROWS.dll", true}, {L"alfa.dll", true}}));
-        want = {{L"zeta.dll", true}, {L"ROWS.dll", true}, {L"alfa.dll", true}, {L"menu.dll", true}, {L"nuova.dll", false}};
+        want = {{L"zeta.dll", true}, {L"ROWS.dll", true}, {L"alfa.dll", true}, {L"core-menu.dll", true}, {L"nuova.dll", false}};
     } else if (mode == "nomenu") {
         copy(tests + L"test.dll", L"mods\\test.dll");
-        want = {{L"menu.dll", false}, {L"rows.dll", true}, {L"test.dll", true}};
+        want = {{L"core-menu.dll", false}, {L"rows.dll", true}, {L"test.dll", true}};
         CHECK(trml::list_write(ini, want));
     } else if (mode == "alone") {
-        want = {{L"menu.dll", true}, {L"rows.dll", false}};   // (the whole folder is empty: the list is kept)
+        want = {{L"core-menu.dll", true}, {L"rows.dll", false}};   // (the whole folder is empty: the list is kept)
         CHECK(trml::list_write(ini, want));
     } else if (mode == "nothing") {
-        CHECK(trml::list_write(ini, {{L"menu.dll", false}}));
-        want = {{L"menu.dll", false}, {L"rows.dll", false}};
+        CHECK(trml::list_write(ini, {{L"core-menu.dll", false}}));
+        want = {{L"core-menu.dll", false}, {L"rows.dll", false}};
     } else if (mode == "altered") {
         std::ofstream(("tomb" + std::to_string(game->number) + "_orig.dll").c_str(), std::ios::binary | std::ios::app) << 'x';
         copy(tests + L"generic.dll", L"mods\\alfa.dll");
-        want = {{L"menu.dll", true}, {L"rows.dll", true}, {L"alfa.dll", true}};
+        want = {{L"core-menu.dll", true}, {L"rows.dll", true}, {L"alfa.dll", true}};
         CHECK(trml::list_write(ini, want));
     } else {
-        want = {{L"menu.dll", true}, {L"gone.dll", true}, {L"rows.dll", true}, {L"gone-off.dll", false}};
+        want = {{L"core-menu.dll", true}, {L"gone.dll", true}, {L"rows.dll", true}, {L"gone-off.dll", false}};
         for (const char* b : {"init", "tick", "key", "api", "dup", "game"}) {
             const std::wstring n = L"bad_" + wide(b) + L".dll";
             copy(tests + n, L"mods\\" + n);
@@ -232,7 +232,7 @@ int main(int argc, char** argv) {
         CHECK(order == L"zeta.dll alfa.dll " && !is_loaded(L"nuova.dll") && !logged("views: ready"));
         CHECK(logged("nuova.dll: new, added to loader.ini, off") && logged("a=b.dll: loader.ini cannot hold this name"));
     } else if (mode == "nomenu") {
-        CHECK(!untouched && logged(rows_runs) && logged("no menu") && !is_loaded(L"menu.dll") && !logged(menu_runs, 300));
+        CHECK(!untouched && logged(rows_runs) && logged("no menu") && !is_loaded(L"core-menu.dll") && !logged(menu_runs, 300));
         CHECK(logged("mod 'test' 1 (test.dll): running, 2 rows") && logged("views: ready, 2", 5000));
         CHECK(read("mods/test.ini").find("screen_key=M") != std::string::npos);
         // Its hook: refused with the wrong bytes, then in place, and the game's own function still behind it.

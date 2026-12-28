@@ -1,7 +1,7 @@
 # Called by build.ps1, which puts the compiler on the PATH and makes the folders.
 SHELL := cmd.exe
 CXX   := x86_64-w64-mingw32-clang++
-FLAGS := -std=c++20 -O2 -Wall -Wextra -fms-extensions -DUNICODE -D_UNICODE -MMD -MP
+FLAGS := -std=c++20 -O2 -ffunction-sections -fdata-sections -Wall -Wextra -fms-extensions -DUNICODE -D_UNICODE -MMD -MP
 LINK  := -static -s -Wl,--gc-sections,--no-insert-timestamp
 MODS  := $(notdir $(wildcard mods/*))
 BAD   := init tick key api dup game
@@ -11,22 +11,22 @@ UTIL := $(call obj,common/util common/modlist)
 MODEL := $(UTIL) $(call obj,core/model core/pad core/files core/lang core/lang.rc core/classic)
 CORE := $(MODEL) $(call obj,common/sha256 core/keys core/hooks core/input core/views core/game core/peek)
 MENU := $(call obj,menu/menu menu/draw menu/window)
-LIBS := -lversion -lgdiplus -lgdi32 -luser32
+LIBS := -lbcrypt -lversion -lgdiplus -lgdi32 -luser32
 # dist\ is laid out like the game: a folder for each of the three, with a launcher of its own (build.ps1 copies the rest).
 TOMB := dist/1/tomb1.dll dist/2/tomb2.dll dist/3/tomb3.dll
 
 .PHONY: all tests
-all: $(TOMB) dist/1/trml.dll dist/1/mods/menu.dll $(MODS:%=dist/1/mods/%.dll)
+all: $(TOMB) dist/1/trml.dll dist/1/mods/core-menu.dll $(MODS:%=dist/1/mods/%.dll)
 tests: all $(patsubst %,build/tests/%_test.exe,menu window views game loader pages) $(BAD:%=build/tests/bad_%.dll) build/tests/generic.dll build/tests/test.dll build/tests/rows.dll
 
-$(TOMB): $(UTIL) $(call obj,loader/loader) loader/loader.def
+$(TOMB): $(UTIL) $(call obj,loader/loader loader/loader.rc) loader/loader.def
 	$(CXX) -shared $(LINK) -o $@ $^ $(LIBS)
 
 # The menu calls the core's own functions (both work on one list of mods), so all of them are exported.
 dist/1/trml.dll: $(CORE) $(call obj,core/mods core/core)
 	$(CXX) -shared $(LINK) -Wl,--export-all-symbols -o $@ $^ $(LIBS)
 # (looked up at the first call: menu/entry.cpp says where)
-dist/1/mods/menu.dll: $(MENU) $(call obj,menu/entry menu/menu.rc) dist/1/trml.dll
+dist/1/mods/core-menu.dll: $(MENU) $(call obj,menu/entry menu/menu.rc) dist/1/trml.dll
 	$(CXX) -shared $(LINK) -Wl,--delayload=trml.dll -o $@ $^ $(LIBS) -ldelayimp
 
 .SECONDEXPANSION:
@@ -55,7 +55,7 @@ build/tests/generic.dll: tests/generic.cpp
 
 build/obj/%.o: %.cpp
 	$(CXX) $(FLAGS) -c $< -o $@
-build/obj/%.rc.o: %.rc $(wildcard lang/*.txt mods/*/lang/*.txt tests/rows/lang/*.txt)
+build/obj/%.rc.o: %.rc common/version.rc $(wildcard lang/*.txt mods/*/lang/*.txt tests/rows/lang/*.txt)
 	x86_64-w64-mingw32-windres $< -o $@
 
 .SECONDARY:

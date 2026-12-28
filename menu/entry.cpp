@@ -1,4 +1,4 @@
-// menu.dll: the in-game menu, a file of the mods folder like the others. Without it the mods run just the same.
+// core-menu.dll: the in-game menu, a file of the mods folder like the others. Without it the mods run just the same.
 #include "window.h"
 
 #include <delayimp.h>

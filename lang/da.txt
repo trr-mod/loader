@@ -38,7 +38,7 @@ Not loaded = Ikke indlæst
 Version: = Version:
 Author: = Forfatter:
 It does not use this menu, so it has no page here. = Den bruger ikke denne menu og har derfor ingen side her.
-Once it is off, only loader.ini brings it back: menu.dll=1 under [mods]. = Når den er slået fra, kan kun loader.ini hente den tilbage: menu.dll=1 under [mods].
+Once it is off, only loader.ini brings it back: core-menu.dll=1 under [mods]. = Når den er slået fra, kan kun loader.ini hente den tilbage: core-menu.dll=1 under [mods].
 Not running: = Kører ikke:
 Start the game again to apply the changes. = Start spillet igen for at anvende ændringerne.
 Move = Flyt

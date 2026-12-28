@@ -38,7 +38,7 @@ Not loaded = Nincs betöltve
 Version: = Verzió:
 Author: = Szerző:
 It does not use this menu, so it has no page here. = Nem használja ezt a menüt, ezért nincs itt oldala.
-Once it is off, only loader.ini brings it back: menu.dll=1 under [mods]. = Ha kikapcsolod, csak a loader.ini hozza vissza: menu.dll=1 a [mods] alatt.
+Once it is off, only loader.ini brings it back: core-menu.dll=1 under [mods]. = Ha kikapcsolod, csak a loader.ini hozza vissza: core-menu.dll=1 a [mods] alatt.
 Not running: = Nem fut:
 Start the game again to apply the changes. = A módosításokhoz indítsd újra a játékot.
 Move = Áthelyezés

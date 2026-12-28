@@ -23,4 +23,4 @@ struct TrmlBoot {
 };
 using TrmlCoreStartFn = int (*)(const TrmlBoot*);          // trml.dll: trml_core_start; 0 = refused
 using TrmlCoreRunningFn = void (*)(int on);                // trml.dll: trml_core_running; the game runs, or another one does
-using TrmlMenuStartFn = int (*)(const wchar_t* version, HMODULE core);   // menu.dll: trml_menu_start; 0 = refused
+using TrmlMenuStartFn = int (*)(const wchar_t* version, HMODULE core);   // core-menu.dll: trml_menu_start; 0 = refused

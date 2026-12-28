@@ -3,7 +3,7 @@
 // saves (patchSaveIfNeeded). Then it calls the `run` of the game that was chosen, which returns when the player goes to
 // another one, or ends. Both go on to the original. At a game's first `run`, before it starts, the DLLs of its mods folder
 // that its loader.ini switches on are loaded, in its order. Nothing is changed in the game, and any build of it will do: what
-// the mods made for this loader need is in trml.dll, the menu in mods\menu.dll.
+// the mods made for this loader need is in trml.dll, the menu in mods\core-menu.dll.
 #include <algorithm>
 #include <string>
 #include <vector>
@@ -72,7 +72,7 @@ std::vector<File> files(const std::wstring& ini) {
     if (fresh.empty() && !fewer) return v;
     std::sort(fresh.begin(), fresh.end(), [](const auto& a, const auto& b) { return _wcsicmp(a.c_str(), b.c_str()) < 0; });
     for (const std::wstring& name : fresh) {
-        const bool on = _wcsicmp(name.c_str(), L"menu.dll") == 0;
+        const bool on = _wcsicmp(name.c_str(), L"core-menu.dll") == 0;
         v.push_back({{name, on}, false});
         log("%s: new, added to loader.ini, %s", utf8(name).c_str(), on ? "on" : "off");
     }

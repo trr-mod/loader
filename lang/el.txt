@@ -38,7 +38,7 @@ Not loaded = Δεν φορτώθηκε
 Version: = Έκδοση:
 Author: = Δημιουργός:
 It does not use this menu, so it has no page here. = Δεν χρησιμοποιεί αυτό το μενού, γι' αυτό δεν έχει σελίδα εδώ.
-Once it is off, only loader.ini brings it back: menu.dll=1 under [mods]. = Αν το κλείσεις, επιστρέφει μόνο από το loader.ini: menu.dll=1 κάτω από το [mods].
+Once it is off, only loader.ini brings it back: core-menu.dll=1 under [mods]. = Αν το κλείσεις, επιστρέφει μόνο από το loader.ini: core-menu.dll=1 κάτω από το [mods].
 Not running: = Δεν λειτουργεί:
 Start the game again to apply the changes. = Ξεκίνα ξανά το παιχνίδι για να ισχύσουν οι αλλαγές.
 Move = Μετακίνηση

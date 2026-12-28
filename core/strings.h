@@ -43,7 +43,7 @@ inline const wchar_t* const kEnglish[S_COUNT] = {
     L"Version:",
     L"Author:",
     L"It does not use this menu, so it has no page here.",
-    L"Once it is off, only loader.ini brings it back: menu.dll=1 under [mods].",
+    L"Once it is off, only loader.ini brings it back: core-menu.dll=1 under [mods].",
     L"Not running:",
     L"Start the game again to apply the changes.",
     L"Move",

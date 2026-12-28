@@ -38,7 +38,7 @@ Not loaded = Не завантажено
 Version: = Версія:
 Author: = Автор:
 It does not use this menu, so it has no page here. = Він не використовує це меню, тому сторінки тут немає.
-Once it is off, only loader.ini brings it back: menu.dll=1 under [mods]. = Якщо його вимкнути, повернути можна лише через loader.ini: menu.dll=1 у розділі [mods].
+Once it is off, only loader.ini brings it back: core-menu.dll=1 under [mods]. = Якщо його вимкнути, повернути можна лише через loader.ini: core-menu.dll=1 у розділі [mods].
 Not running: = Не працює:
 Start the game again to apply the changes. = Перезапустіть гру, щоб застосувати зміни.
 Move = Зсунути

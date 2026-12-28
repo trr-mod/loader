@@ -1,74 +1,80 @@
 # @TITLE@
 
-(Cosa fa la mod, in una o due frasi.) È una mod per TR Mod Loader e **Tomb Raider I-III Remastered**.
+(What the mod does, in a sentence or two. A picture or a GIF helps.) A mod for
+TR Mod Loader and **Tomb Raider I-III Remastered**.
 
-Versione 0.1.
+Version 0.1. For the Steam build 25209630 of the game, on Windows.
 
-## Giochi
+## Install
 
-| Gioco | Cartella | Stato |
-|---|---|---|
-| Tomb Raider I | `1` | da provare nel gioco |
-| Tomb Raider II | `2` | da provare nel gioco |
-| Tomb Raider III | `3` | da provare nel gioco |
+You need **TR Mod Loader @LOADER@ or later** first. Then, with the game closed:
 
-## Installare
+1. Download the zip from [Releases](../../releases/latest) and extract it anywhere but in the game's folder.
+2. Copy what is in `dist\1` into the game's folder `1` for Tomb Raider I, `dist\2` into `2` for II, `dist\3` into `3` for III. `@NAME@.dll` ends
+   up in `mods`.
+3. Start the game, press F11, open **Loader and mods** and switch on `@NAME@.dll`.
+4. Start the game again.
 
-Scarica lo zip dell'ultima versione dalle [Release](../../releases/latest) ed estrailo in una cartella qualsiasi, non in quella del gioco.
+## Use
 
-Serve prima **TR Mod Loader @LOADER@ o successivo** (repository `tr-mod-loader`). Poi, a gioco chiuso:
+(The settings of the page "@TITLE@" in the menu, and the keys.)
 
-1. copia il contenuto di `dist\1` nella cartella `1` del gioco per Tomb Raider I, quello di `dist\2` nella `2` per il II
-   e quello di `dist\3` nella `3` per il III: `@NAME@.dll` finisce in `mods`;
-2. avvia il gioco, premi F11, apri "Loader e mod" e accendi `@NAME@.dll`;
-3. riavvia il gioco.
+## For developers
 
-## Usare
+<details>
+<summary><b>Building</b></summary>
 
-(Le voci della pagina "@TITLE@" del menu, e i tasti.)
+All you need is PowerShell 7.
 
-## Lingue
+    .\build.ps1          # makes @NAME@.dll in dist\1\mods, dist\2\mods and dist\3\mods
+    .\build.ps1 -Test    # makes it and runs the tests
 
-Nel codice i testi sono in inglese; le traduzioni sono in `lang\`, un file per lingua con righe `inglese = traduzione` (c'è già
-l'italiano). Il loader li mostra nella lingua del gioco; quelli senza traduzione restano in inglese. Per aggiungere una lingua
-servono il suo file e la sua riga in fondo a `src\@NAME@.rc`. `build.ps1` controlla che i testi corrispondano al codice.
+The compiler is the one of `tr-mod-loader`, if that repository is in the folder beside this one and already has it. Otherwise it is downloaded
+into `.toolchain\` (about 180 MB, 700 on disk). It installs nothing: to get rid of it, delete the folder.
 
-## Compilare
+The test loads the mod in the loader, beside a copy of the game that is never started. It needs the game (its folder is only read) and
+`tr-mod-loader`, built; if something is missing it is skipped.
 
-Serve solo PowerShell 7.
+`sdk\` is a copy of the loader's. To update it, with the two repositories side by side: `.\tools\update-sdk.ps1`.
 
-    .\build.ps1          # crea @NAME@.dll in dist\1\mods, dist\2\mods e dist\3\mods
-    .\build.ps1 -Test    # la crea ed esegue le prove
+</details>
 
-Il compilatore è quello di `tr-mod-loader`, se quella repository è nella cartella accanto e l'ha già scaricato; altrimenti
-viene scaricato in `.toolchain\` (circa 180 MB, 700 su disco). Non installa nulla: per toglierlo basta cancellare la cartella.
+<details>
+<summary><b>Translations</b></summary>
 
-La prova carica la mod nel loader compilato, accanto a una copia del gioco che non viene avviata. Le servono il gioco
-(la sua cartella viene solo letta) e `tr-mod-loader` compilato; se manca qualcosa viene saltata.
+The texts are in English in the code; the translations are in `lang\`, a file for each language with lines `English = translation` (Italian is
+already there). Texts without one stay in English. A new language needs its file, and its line at the end of `src\@NAME@.rc`. `build.ps1` checks
+that the texts match the code.
 
-`sdk\` è una copia di quella del loader. Per aggiornarla, con le due repository affiancate: `.\tools\update-sdk.ps1`. Una mod
-compilata con un SDK più nuovo del loader installato non parte, e il menu lo dice.
+</details>
 
-## Pubblicare una versione
+<details>
+<summary><b>Publishing a version</b></summary>
 
-1. Cambia la versione in `src\@NAME@.cpp` (`TRML_MOD`), in `src\@NAME@.rc` (due volte) e in questo README ("Versione ..."): se non coincidono, `build.ps1` si ferma e lo dice.
-2. Prova con `.\build.ps1 -Test` e nel gioco: su GitHub il gioco non c'è, e le prove che ne hanno bisogno vengono saltate.
-3. Fai il commit e il push su `main`.
+1. Change the version in `src\@NAME@.cpp` (`TRML_MOD`), in `src\@NAME@.rc` (twice) and in this README ("Version ..."). If they differ,
+   `build.ps1` stops and says so.
+2. Try it with `.\build.ps1 -Test` and in the game: GitHub does not have the game, so there the tests that need it are skipped.
+3. Commit, and push to `main`.
 
-GitHub compila, esegue le altre prove e pubblica la versione tra le [Release](../../releases), con il tag `v<versione>`, lo zip di
-`dist` e l'elenco dei commit dalla versione precedente. Un push che non cambia la versione non pubblica nulla. Il lavoro è in
-[release.yml](.github/workflows/release.yml); lo stesso zip si fa qui con `.\tools\package.ps1`, che lo mette in `build\`.
+GitHub then builds it, runs the other tests and publishes the version on the Releases page, with the tag `v<version>`, the zip of `dist` and
+the commits since the last version. A push that does not change the version publishes nothing. `.\tools\package.ps1` makes the same zip here, in
+`build\`.
 
-## Cartelle
+</details>
+
+<details>
+<summary><b>Folders</b></summary>
 
 | | |
 |---|---|
-| `src` | la mod |
-| `lang` | le traduzioni |
-| `sdk` | l'interfaccia con il loader |
-| `tests` | le prove |
-| `tools` | il compilatore, il controllo delle traduzioni, la versione e lo zip, `update-sdk.ps1` |
+| `src` | the mod |
+| `lang` | the translations |
+| `sdk` | the interface with the loader |
+| `tests` | the tests |
+| `tools` | the compiler, the check of the translations, the version and the zip, `update-sdk.ps1` |
 
-## Licenza
+</details>
 
-(Da scegliere.) I file di `sdk` vengono da TR Mod Loader e sono MIT: vedi `sdk\LICENSE`.
+## Licence
+
+(To be chosen.) The files in `sdk` come from TR Mod Loader and are MIT: see `sdk\LICENSE`.

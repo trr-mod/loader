@@ -38,7 +38,7 @@ Not loaded = 未加载
 Version: = 版本：
 Author: = 作者：
 It does not use this menu, so it has no page here. = 它不使用此菜单，因此这里没有它的页面。
-Once it is off, only loader.ini brings it back: menu.dll=1 under [mods]. = 关闭后只能通过 loader.ini 恢复：在 [mods] 下写入 menu.dll=1。
+Once it is off, only loader.ini brings it back: core-menu.dll=1 under [mods]. = 关闭后只能通过 loader.ini 恢复：在 [mods] 下写入 core-menu.dll=1。
 Not running: = 未运行：
 Start the game again to apply the changes. = 重新启动游戏以应用更改。
 Move = 移动

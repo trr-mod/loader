@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <utility>
 
+#include "../core/dib.h"
 #include "../core/game.h"
 #include "../core/input.h"
 #include "../core/lang.h"
@@ -147,26 +148,16 @@ struct Repeat {
 HWND g_wnd = nullptr, g_ptr = nullptr;   // the menu's, the pointer's
 HDC g_mem = nullptr;
 HBITMAP g_bmp = nullptr;
-void* g_bits = nullptr;
+uint32_t* g_bits = nullptr;
 int g_w = 0, g_h = 0, g_alpha = 0;
 bool g_visible = false, g_classic = false;   // g_classic: as it was drawn (View)
 RECT g_rect = {};
 
-HBITMAP dib(int w, int h, void** bits) {
-    BITMAPINFO bi = {};
-    bi.bmiHeader.biSize = sizeof bi.bmiHeader;
-    bi.bmiHeader.biWidth = w;
-    bi.bmiHeader.biHeight = -h;   // top-down
-    bi.bmiHeader.biPlanes = 1;
-    bi.bmiHeader.biBitCount = 32;
-    return CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, bits, nullptr, 0);
-}
-
 bool surface(int w, int h) {
     if (g_bmp && w == g_w && h == g_h) return true;
     if (!g_mem) g_mem = CreateCompatibleDC(nullptr);
-    void* bits = nullptr;
-    HBITMAP b = dib(w, h, &bits);
+    uint32_t* bits = nullptr;
+    HBITMAP b = make_dib(w, h, &bits);
     if (!b) return false;
     SelectObject(g_mem, b);
     if (g_bmp) DeleteObject(g_bmp);
@@ -252,8 +243,8 @@ void show_pointer(bool moved, ULONGLONG now) {
     }
     const int size = std::clamp(MulDiv(26, g_h, 1080), 18, 64);
     if (const int now_drawn = g_classic ? -size : size; now_drawn != drawn) {
-        void* bits = nullptr;
-        HBITMAP b = dib(size, size, &bits);
+        uint32_t* bits = nullptr;
+        HBITMAP b = make_dib(size, size, &bits);
         HDC mem = CreateCompatibleDC(nullptr);
         if (b && render_pointer(bits, size, g_classic)) {
             HGDIOBJ old = SelectObject(mem, b);

@@ -45,7 +45,7 @@ enum {                    // TrmlRow.kind, and what its value means
     TRML_CHOICE = 1,      // index into options
     TRML_SLIDER = 2,      // lo..hi in steps of step
     TRML_KEY = 3,         // a Windows virtual-key code, 0 = none, plus the TRML_CTRL... held with it; on_press when it is
-                          // pressed while playing. From loader 0.16 on the player can also give it a button of the controller: on_press is
+                          // pressed while playing. The player can also give it a button of the controller: on_press is
                           // the same, and the value stays that of the keyboard
     TRML_BUTTON = 4,      // on_press when it is chosen
     TRML_INFO = 5,        // text on the right (unit, then set_text)
@@ -54,7 +54,7 @@ enum {                    // TrmlRow.kind, and what its value means
                           // unit: that page's title (none: the label). Its desc is also the text under that title, four lines at most
 };
 
-enum { TRML_CTRL = 0x100, TRML_SHIFT = 0x200, TRML_ALT = 0x400 };   // in a key's value, from loader 0.12 on
+enum { TRML_CTRL = 0x100, TRML_SHIFT = 0x200, TRML_ALT = 0x400 };   // in a key's value
 enum { TRML_SESSION = 1,                                     // TrmlRow.flags: never saved, starts at its default
        TRML_ON_PAGE = 2 };                                   // on the page of the last TRML_PAGE before it, not on the mod's own
 // A page's colour. GOLD is the game's own: gold in Tomb Raider I, green in II, orange on blue in III (trml_theme).

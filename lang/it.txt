@@ -38,7 +38,7 @@ Not loaded = Non caricata
 Version: = Versione:
 Author: = Autore:
 It does not use this menu, so it has no page here. = Non usa questo menu, quindi non ha una pagina.
-Once it is off, only loader.ini brings it back: menu.dll=1 under [mods]. = Una volta spento si riattiva solo da loader.ini: menu.dll=1 sotto [mods].
+Once it is off, only loader.ini brings it back: core-menu.dll=1 under [mods]. = Una volta spento si riattiva solo da loader.ini: core-menu.dll=1 sotto [mods].
 Not running: = Non attiva:
 Start the game again to apply the changes. = Riavvia il gioco per applicare le modifiche.
 Move = Sposta

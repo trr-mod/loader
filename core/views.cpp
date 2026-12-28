@@ -7,6 +7,7 @@
 #include <deque>
 
 #include "../common/util.h"
+#include "dib.h"
 #include "game.h"
 #include "input.h"
 #include "lang.h"
@@ -74,20 +75,14 @@ void shown(Item& i, bool open) {
 
 bool surface(Item& i, int w, int h) {
     if (i.bmp && w == i.w && h == i.h) return true;
-    BITMAPINFO bi = {};
-    bi.bmiHeader.biSize = sizeof bi.bmiHeader;
-    bi.bmiHeader.biWidth = w;
-    bi.bmiHeader.biHeight = -h;          // top-down
-    bi.bmiHeader.biPlanes = 1;
-    bi.bmiHeader.biBitCount = 32;
-    void* bits = nullptr;
+    uint32_t* bits = nullptr;
     if (!i.mem) i.mem = CreateCompatibleDC(nullptr);
-    HBITMAP b = CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    HBITMAP b = make_dib(w, h, &bits);
     if (!b) return false;
     SelectObject(i.mem, b);
     if (i.bmp) DeleteObject(i.bmp);
     i.bmp = b;
-    i.pix = static_cast<uint32_t*>(bits);
+    i.pix = bits;
     i.w = w;
     i.h = h;
     i.fresh = true;

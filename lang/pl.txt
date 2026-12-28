@@ -38,7 +38,7 @@ Not loaded = Nie wczytano
 Version: = Wersja:
 Author: = Autor:
 It does not use this menu, so it has no page here. = Nie używa tego menu, więc nie ma tu swojej strony.
-Once it is off, only loader.ini brings it back: menu.dll=1 under [mods]. = Po wyłączeniu przywraca je tylko loader.ini: menu.dll=1 w sekcji [mods].
+Once it is off, only loader.ini brings it back: core-menu.dll=1 under [mods]. = Po wyłączeniu przywraca je tylko loader.ini: core-menu.dll=1 w sekcji [mods].
 Not running: = Nie działa:
 Start the game again to apply the changes. = Uruchom grę ponownie, aby zastosować zmiany.
 Move = Przesuń

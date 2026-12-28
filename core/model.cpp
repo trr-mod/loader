@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <functional>
 
 #include "lang.h"
 #include "strings.h"
@@ -351,7 +352,7 @@ void fail(TrmlMod& m, const std::string& why) {
 }
 
 void save_all() {
-    struct Item { std::wstring ini; std::string id, value; };
+    struct Item { std::wstring ini; std::string id, value; std::function<void()> undo; };   // undo: it is still to be saved
     std::vector<Item> todo;
     {
         Hold h(model_lock());
@@ -359,22 +360,29 @@ void save_all() {
             if (m.ini.empty()) continue;
             for (Row& r : m.rows) {
                 if (r.pad != r.pad_saved && !r.session) {
-                    todo.push_back({m.ini, PAD + r.id, stored_pad(r.pad)});
+                    todo.push_back({m.ini, PAD + r.id, stored_pad(r.pad), [&r, was = r.pad_saved] { r.pad_saved = was; }});
                     r.pad_saved = r.pad;
                 }
                 if (r.session || !has_value(r.kind) || r.value == r.saved) continue;
-                todo.push_back({m.ini, r.id, stored(r)});
+                todo.push_back({m.ini, r.id, stored(r), [&r, was = r.saved] { r.saved = was; }});
                 r.saved = r.value;
             }
-            if (m.key != m.key_saved) todo.push_back({m.ini, PAGE_KEY, stored_key(m.key)});
-            if (m.pad != m.pad_saved) todo.push_back({m.ini, std::string(PAD) + PAGE_KEY, stored_pad(m.pad)});
+            if (m.key != m.key_saved) todo.push_back({m.ini, PAGE_KEY, stored_key(m.key), [&m, was = m.key_saved] { m.key_saved = was; }});
+            if (m.pad != m.pad_saved) todo.push_back({m.ini, std::string(PAD) + PAGE_KEY, stored_pad(m.pad), [&m, was = m.pad_saved] { m.pad_saved = was; }});
             m.key_saved = m.key;
             m.pad_saved = m.pad;
         }
     }
-    for (const Item& t : todo)
-        if (!ini_set(t.ini, "settings", t.id.c_str(), t.value))
-            log("settings: %s could not be written (%lu)", utf8(t.ini).c_str(), GetLastError());
+    static bool failing = false;         // (said once, not at every try)
+    bool failed = false;
+    for (const Item& t : todo) {
+        if (ini_set(t.ini, "settings", t.id.c_str(), t.value)) continue;
+        if (!failing && !failed) log("settings: %s could not be written (%lu); tried again later", utf8(t.ini).c_str(), GetLastError());
+        failed = true;
+        Hold h(model_lock());
+        t.undo();
+    }
+    if (!todo.empty()) failing = failed;
 }
 
 void write_missing(TrmlMod& m) {

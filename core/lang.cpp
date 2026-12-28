@@ -19,7 +19,6 @@ const Language kLanguages[LANGS] = {
     {"ru", L"Русский", LANG_RUSSIAN},       {"uk", L"Українська", LANG_UKRAINIAN},   {"sk", L"Slovenčina", LANG_SLOVAK},
     {"sv", L"Svenska", LANG_SWEDISH},       {"tr", L"Türkçe", LANG_TURKISH},         {"da", L"Dansk", LANG_DANISH},
     {"ja", L"日本語", LANG_JAPANESE},       {"zh", L"简体中文", LANG_CHINESE}};
-constexpr int kItalian = 3;
 
 const Word* find(const TrmlMod& m, const std::wstring& en) {
     const int l = lang();
@@ -44,18 +43,9 @@ int windows_language() {
     return 0;
 }
 
-// (English and Italian first: their numbers in loader.ini are from when there were only the two.)
-std::vector<int> lang_choices() {
-    std::vector<int> v = {0, kItalian};
-    for (int i = 1; i < LANGS; ++i)
-        if (i != kItalian) v.push_back(i);
-    return v;
-}
-
 void lang_refresh(int game_language) {
-    static const std::vector<int> choices = lang_choices();
-    const size_t chosen = mods().empty() ? 0 : static_cast<size_t>(value_of(mods()[0], "language"));
-    const int now = chosen > 0 && chosen <= choices.size() ? choices[chosen - 1] : game_language;
+    const int chosen = mods().empty() ? 0 : static_cast<int>(value_of(mods()[0], "language"));   // 0: as in the game
+    const int now = chosen > 0 ? chosen - 1 : game_language;
     if (now >= 0 && now < LANGS && g_lang.exchange(now) != now) log("language: %s", kLanguages[now].code);
 }
 

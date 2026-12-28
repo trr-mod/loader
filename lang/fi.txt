@@ -38,7 +38,7 @@ Not loaded = Ei ladattu
 Version: = Versio:
 Author: = Tekijä:
 It does not use this menu, so it has no page here. = Se ei käytä tätä valikkoa, joten sillä ei ole täällä sivua.
-Once it is off, only loader.ini brings it back: menu.dll=1 under [mods]. = Kun se on pois päältä, vain loader.ini palauttaa sen: menu.dll=1 kohdassa [mods].
+Once it is off, only loader.ini brings it back: core-menu.dll=1 under [mods]. = Kun se on pois päältä, vain loader.ini palauttaa sen: core-menu.dll=1 kohdassa [mods].
 Not running: = Ei käynnissä:
 Start the game again to apply the changes. = Käynnistä peli uudelleen, jotta muutokset tulevat voimaan.
 Move = Siirrä
