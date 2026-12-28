@@ -60,7 +60,7 @@ foreach ($n in 1, 2, 3) {
 if ($own -contains 1) { 'nothing', 'alone', 'badmods' | ForEach-Object { Add-Run "loader-$_" 'loader' @('1', $_) } }
 if ($own.Count -eq 3) { Add-Run 'loader-three' 'loader' @('1', 'three') } else { Skip 'the three games together: their DLLs' }
 # Every page in every language. The mods too, those that are beside this one and built; the pictures stay in build\run-...
-function Get-Built($files) { $files | Where-Object { Test-Path $_ } | ForEach-Object { "`"$((Resolve-Path $_).Path)`"" } }
+function Get-Built($files) { $files | Where-Object { $_ -and (Test-Path $_) } | ForEach-Object { "`"$((Resolve-Path $_).Path)`"" } }
 $pages = @(Get-Built "$PSScriptRoot\dist\1\mods\core-menu.dll", "$PSScriptRoot\build\tests\rows.dll") +
     @(Get-Built ('map', 'cheats', 'flashlight' | ForEach-Object { "$PSScriptRoot\..\tr-mod-$_\dist\1\mods\$_.dll" }))
 $more = @(Get-Built ('hud', 'levels', 'outfits' | ForEach-Object { Get-Item "$PSScriptRoot\..\tr-mod-$_\dist\1\mods\*.dll" -ErrorAction Ignore }))   # (they need a game's DLL)
