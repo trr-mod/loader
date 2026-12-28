@@ -25,9 +25,9 @@ Version 1.0.0. For the Steam build 25209630 of the game, on Windows.
 | [Map](../../../tr-mod-map) | a map and a minimap that fill in as Lara explores |
 | [Cheats](../../../tr-mod-cheats) | god mode, flying, infinite ammo and more, each with its switch |
 | [Flashlight](../../../tr-mod-flashlight) | a lamp on Lara's backpack that really lights up the level |
-| [HUD Enchanted](../../../tr-mod-hud) | clock, best times, counters, numbers on the bars, damage numbers |
-| [Level Select](../../../tr-mod-levels) | starts any level you have completed, from its beginning |
-| [Outfits](../../../tr-mod-outfits) | all of the game's outfits at any time, and new ones beside them |
+| [HUD Enhanced](../../../tr-mod-hud) | clock, best times, counters, numbers on the bars, damage numbers |
+| [Level Selector](../../../tr-mod-levels) | starts any level you have completed, from its beginning |
+| [Outfits Extended](../../../tr-mod-outfits) | all of the game's outfits at any time, and new ones beside them |
 
 Each one is a separate download. To make your own, see [Writing a mod](docs/writing-mods.md).
 
@@ -86,7 +86,7 @@ In the main list, press Shift on a page and then the key that is to open it, als
 `Ctrl+Shift+F5` work everywhere: for pages, for the menu and for the mods' own keys. At the beginning
 only **Loader and mods** has one, `Shift+F11`. If a key is already taken, the menu says so in red.
 
-<p align="center"><img src="docs/key.gif" width="480" alt="Taking the key off the page Level Select and giving it Shift+L"></p>
+<p align="center"><img src="docs/key.gif" width="480" alt="Taking the key off the page Level Selector and giving it Shift+L"></p>
 
 ### Controller
 

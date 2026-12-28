@@ -63,7 +63,7 @@ if ($own.Count -eq 3) { Add-Run 'loader-three' 'loader' @('1', 'three') } else {
 function Get-Built($files) { $files | Where-Object { Test-Path $_ } | ForEach-Object { "`"$((Resolve-Path $_).Path)`"" } }
 $pages = @(Get-Built "$PSScriptRoot\dist\1\mods\core-menu.dll", "$PSScriptRoot\build\tests\rows.dll") +
     @(Get-Built ('map', 'cheats', 'flashlight' | ForEach-Object { "$PSScriptRoot\..\tr-mod-$_\dist\1\mods\$_.dll" }))
-$more = @(Get-Built ('hud', 'levels', 'outfits' | ForEach-Object { "$PSScriptRoot\..\tr-mod-$_\dist\1\mods\$_.dll" }))   # (they need a game's DLL)
+$more = @(Get-Built ('hud', 'levels', 'outfits' | ForEach-Object { Get-Item "$PSScriptRoot\..\tr-mod-$_\dist\1\mods\*.dll" -ErrorAction Ignore }))   # (they need a game's DLL)
 0, 5, 10, 15 | ForEach-Object { Add-Run "pages-$_" 'pages' (@("$_", '5', '0') + $pages) }   # (five languages each)
 # The same as they look with the old graphics: I and II have the same letters, but for their colours (one language is enough), III has others.
 foreach ($n in 1, 2, 3) {
