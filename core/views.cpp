@@ -351,7 +351,7 @@ bool show(TrmlMod& m, const char* id, bool on) {
     return false;
 }
 
-bool screen_open() { return g_want >= 0 && GetTickCount64() - g_alive < 1500; }
+bool screen_open() { return g_want >= 0 && within(1500, g_alive); }
 void close_screen() { g_want = -1; }
 
 }  // namespace trml::views

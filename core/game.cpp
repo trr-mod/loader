@@ -186,7 +186,7 @@ void set_held(bool (*f)()) { g_menu_open = f; }
 // (The menu asked twice: it opens before it closes a screen, which may be just between the two questions.)
 bool covered() { return g_running && (menu_open() || views::screen_open() || menu_open()); }
 
-bool in_level() { return GetTickCount64() - g_level_ms < 300; }
+bool in_level() { return within(300, g_level_ms); }
 
 bool photo_mode() {
     const uint8_t* table = base ? at<uint8_t* volatile>(which->iface) : nullptr;

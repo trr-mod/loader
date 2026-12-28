@@ -20,7 +20,7 @@ std::atomic<LONG> g_dx{0}, g_dy{0}, g_wheel{0};
 std::atomic<int> g_lefts{0}, g_ups{0}, g_rights{0}, g_button{0};
 HANDLE g_wake = nullptr;
 
-bool taking() { return g_owner != MOUSE_FREE && !g_broken && GetTickCount64() - g_read < 400; }
+bool taking() { return g_owner != MOUSE_FREE && !g_broken && within(400, g_read); }
 
 LRESULT CALLBACK mouse_hook(int code, WPARAM w, LPARAM l) {
     if (code != HC_ACTION || !taking()) return CallNextHookEx(nullptr, code, w, l);

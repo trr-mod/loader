@@ -473,7 +473,7 @@ DWORD WINAPI menu_thread(LPVOID) {
 
 }  // namespace
 
-bool open() { return g_open && GetTickCount64() - g_alive < 1500; }
+bool open() { return g_open && within(1500, g_alive); }
 
 void start() {
     game::set_held(open);

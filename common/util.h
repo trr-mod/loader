@@ -8,6 +8,7 @@
 #endif
 #include <windows.h>
 
+#include <atomic>
 #include <string>
 
 #define TRML_VERSION L"1.0.0"
@@ -37,6 +38,13 @@ struct Hold {
 private:
     Lock& l_;
 };
+
+// Less than `ms` have gone by since `when`, a GetTickCount64() that another thread keeps up to date. `when` is read before the clock: the
+// other way round it could be the newer of the two, and the difference would be a huge number.
+inline bool within(ULONGLONG ms, const std::atomic<ULONGLONG>& when) {
+    const ULONGLONG then = when;
+    return GetTickCount64() - then < ms;
+}
 
 // Runs f(u); false when it crashed or threw (the code in *code). Keeps a broken mod from taking the game down.
 bool guarded(void (*f)(void*), void* u, unsigned long* code);
