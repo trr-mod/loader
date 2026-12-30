@@ -1,4 +1,4 @@
-# Building TR Mod Loader
+# Building TRR Mod: Loader
 
 All you need is Windows and PowerShell 7.
 

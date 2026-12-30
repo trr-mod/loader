@@ -55,4 +55,4 @@ a mod with the same id is already there = mod s rovnakým id tu už je
 it says it cannot run = hlási, že nemôže bežať
 it crashed = spadol
 Windows cannot load the file = Windows nedokáže súbor načítať
-TR Mod Loader: in-game menu = TR Mod Loader: herná ponuka
+TRR Mod Loader: in-game menu = TRR Mod Loader: herná ponuka

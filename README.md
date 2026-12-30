@@ -1,11 +1,12 @@
-# TR Mod Loader
+# TRR Mod: Loader
 
-Load several mods at once in **Tomb Raider I-III Remastered**, and set them all from one menu inside the game.
-Copy a mod into a folder, press **F11**, switch it on: that is all.
+A mod loader for **Tomb Raider I-III Remastered**. Run as many mods as you like together and set them all up from one menu inside the game:
+copy a mod into a folder, press **F11** and switch it on. It works with keyboard, mouse and controller, in 20 languages, and no game file is
+modified.
 
 <p align="center"><img src="docs/menu.gif" width="720" alt="The menu opened in The Great Wall: choosing a page and switching on two cheats"></p>
 
-Version 1.0.0. For the Steam build 25209630 of the game, on Windows.
+Version 1.0.0. For the Steam version of the game on Windows (build 25209630).
 
 **[Download](https://github.com/trr-mod/loader/releases/latest)** · [Install](#install) · [Mods](#mods) · [Using the menu](#using-the-menu) · [Troubleshooting](#troubleshooting) · [Write a mod](docs/writing-mods.md)
 
@@ -13,8 +14,9 @@ Version 1.0.0. For the Steam build 25209630 of the game, on Windows.
 
 - **Many mods together.** Any number of them, in the order you like, each with its own switch.
 - **One menu for all.** Every mod has a page with its settings, usable with keyboard, mouse or controller.
-- **Your keys and buttons.** Every key can be changed, combined with Ctrl, Shift or Alt, and paired with a button of the controller.
-- **It looks like the game.** Each game has its colours, and with the classic graphics the menu takes the original look.
+- **Your keys and buttons.** Every key can be changed, combined with Ctrl, Shift or Alt, and paired with a controller button.
+- **It looks like the game.** Each game has its own colours, and when you switch to the classic graphics the menu takes on the look of the
+  original games.
 - **20 languages**, following the one chosen in the game.
 - **No game file is modified.** One file is renamed when you install, and gets its name back when you uninstall.
 
@@ -22,44 +24,44 @@ Version 1.0.0. For the Steam build 25209630 of the game, on Windows.
 
 | Mod | What it adds |
 |---|---|
-| [Map](https://github.com/trr-mod/map) | a map and a minimap that fill in as Lara explores |
-| [Cheats](https://github.com/trr-mod/cheats) | god mode, flying, infinite ammo and more, each with its switch |
-| [Flashlight](https://github.com/trr-mod/flashlight) | a lamp on Lara's backpack that really lights up the level |
-| [HUD Enhanced](https://github.com/trr-mod/hud-enhanced) | clock, best times, counters, numbers on the bars, damage numbers |
-| [Level Selector](https://github.com/trr-mod/level-selector) | starts any level you have completed, from its beginning |
-| [Outfits Extended](https://github.com/trr-mod/outfits-extended) | all of the game's outfits at any time, and new ones beside them |
+| [TRR Mod: Map](https://github.com/trr-mod/map) | a map and a minimap that fill in as Lara explores |
+| [TRR Mod: Cheats](https://github.com/trr-mod/cheats) | god mode, flying, infinite ammo and more, each with its switch |
+| [TRR Mod: Flashlight](https://github.com/trr-mod/flashlight) | a lamp on Lara's backpack that really lights up the level |
+| [TRR Mod: HUD Enhanced](https://github.com/trr-mod/hud-enhanced) | clock, best times, counters, numbers on the bars, damage numbers |
+| [TRR Mod: Level Selector](https://github.com/trr-mod/level-selector) | starts any level you have completed, from its beginning |
+| [TRR Mod: Outfits Extended](https://github.com/trr-mod/outfits-extended) | all of the game's outfits at any time, and new ones beside them |
 
 Each one is a separate download. To make your own, see [Writing a mod](docs/writing-mods.md).
 
 ## Install
 
-Each of the three games has its own folder, `1`, `2` or `3`, and its own copy of the loader: install it in the ones you want.
-To find them in Steam: right click on the game, *Manage*, *Browse local files*.
+The three games are in three folders, `1`, `2` and `3`, inside the game's folder, and each needs its own copy of the loader: install it only
+for the games you want. To open the game's folder from Steam: right click the game, *Manage*, *Browse local files*.
 
-1. Close the game. Download the zip from [Releases](https://github.com/trr-mod/loader/releases/latest) and extract it anywhere but in the
+1. Close the game. Download the zip from [Releases](https://github.com/trr-mod/loader/releases/latest) and extract it anywhere outside the
    game's folder.
 2. In the game's folder `1`, rename `tomb1.dll` to `tomb1_orig.dll`. (Skip this if `tomb1_orig.dll` is already there.)
-3. Copy **everything** in `dist\1` into the folder `1`.
-4. Start the game and press **F11**.
+3. Copy **everything** from `dist\1` into the folder `1`.
+4. Start the game and press **F11**: the menu opens.
 
-For the other two games the names are `2` and `tomb2.dll`, `3` and `tomb3.dll`.
+For the other two games do the same with `2` and `tomb2.dll`, `3` and `tomb3.dll`.
 
 | | |
 |---|---|
 | **Update the loader** | Copy the new files over the old ones, but not `loader.ini`: it holds your settings and your list of mods. |
-| **After an update of the game** | The game has put its own `tomb1.dll` back. Delete the old `tomb1_orig.dll` and install again from step 2. |
+| **After a game update** | The game has put its own `tomb1.dll` back. Delete the old `tomb1_orig.dll` and install again from step 2. |
 | **Uninstall** | Delete `tomb1.dll`, `trml.dll`, `loader.ini`, `loader.log`, `loader.1.log` and the folder `mods`, then rename `tomb1_orig.dll` back to `tomb1.dll`. |
 
 ## Add a mod
 
 1. Copy its DLL into the `mods` folder of the game (`1\mods`, `2\mods` or `3\mods`).
-2. In the game press F11, open **Loader and mods** and switch it on.
-3. Start the game again.
+2. In the game press **F11**, open **Loader and mods** and switch it on.
+3. Restart the game.
 
 <p align="center"><img src="docs/loader-page.png" width="430" alt="The page Loader and mods, with a switch for each mod"></p>
 
-Mods are loaded from the top down; Shift with the up and down arrows moves one. Below the list you can read the file, version, author and
-description of the selected mod or, if it cannot run, the reason.
+Mods are loaded from the top of the list down; to move one, hold Shift and press the up or down arrow. Below the list you can read the file,
+version, author and description of the selected mod or, if it cannot run, the reason why.
 
 > [!WARNING]
 > A mod is a program, with the same permissions as the game. Install only those you trust.
@@ -72,28 +74,27 @@ description of the selected mod or, if it cannot run, the reason.
 | Move, change a value | arrows | D-pad or left stick |
 | Confirm | Enter or Space | A |
 | Back | Esc | B |
-| Default values of a page | R | Y |
+| Reset a page to its defaults | R | Y |
 | Move a mod in the list | Shift + up / down | LB / RB |
 | Give a page its own key or button (main list) | Shift | Y |
-| Take it away (main list) | Delete | X |
+| Remove it (main list) | Delete | X |
 | Change the key or button of a setting | Enter, then the key | A, then the button |
-| Take it away | Enter, then Delete | X |
+| Remove it | Enter, then Delete | X |
 
-The mouse works too. While the menu is open the level stands still.
+The mouse works too. The game is paused while the menu is open.
 
 ### A key for each page
 
-In the main list, press Shift on a page and then the key that is to open it, also from within the game. Combinations such as `Ctrl+L` or
-`Ctrl+Shift+F5` work everywhere: for pages, for the menu and for the mods' own keys. At the beginning
-only **Loader and mods** has one, `Shift+F11`. If a key is already taken, the menu says so in red.
+Any page can have a key of its own that opens it straight from the game. In the main list, select the page, press Shift and then the key you
+want. Combinations such as `Ctrl+L` or `Ctrl+Shift+F5` work everywhere: for pages, for the menu itself and for the mods' own keys. By default
+only **Loader and mods** has one, `Shift+F11`. If a key is already taken, the menu tells you in red.
 
 <p align="center"><img src="docs/key.gif" width="480" alt="Taking the key off the page Level Selector and giving it Shift+L"></p>
 
 ### Controller
 
-Every key can also have a button, or up to three pressed together, such as LB + Y: hold them, then let go. The menu shows keys or buttons
-depending on what you are
-using, with the names of your controller.
+Every key can also have a controller button, or up to three pressed together, such as LB + Y: hold them, then let go. The menu shows keys or
+buttons depending on what you are using, with the button names of your own controller.
 
 <p align="center"><img src="docs/controller.gif" width="400" alt="The same page with keyboard, Xbox and PlayStation names"></p>
 
@@ -104,26 +105,26 @@ using, with the names of your controller.
 
 ### Looks
 
-The menu has the colours of each game. If you play with the classic graphics, it changes to the look of the original menus by itself, and
-so do the pages of all the mods.
+The menu takes the colours of the game you are playing. When you switch to the classic graphics, the menu and the pages of all the mods change
+to the look of the original games by themselves.
 
 <p align="center"><img src="docs/looks.png" width="800" alt="The menu in the three games, with the new and with the classic graphics"></p>
 
 ### Languages
 
-The menu and the mods speak the 20 languages of the game and follow the one chosen in its options. For another one, see *Language* in
-**Loader and mods**. The translations have not been reviewed by native speakers yet: [corrections](docs/building.md#translations) are welcome.
+The menu and the mods are available in the game's 20 languages and follow the one chosen in the game's options. To use a different one, see
+*Language* in **Loader and mods**. The translations have not been reviewed by native speakers yet: [corrections](docs/building.md#translations) are welcome.
 
 <p align="center"><img src="docs/languages.gif" width="400" alt="The map's page in ten languages"></p>
 
 ## Troubleshooting
 
-The file `loader.log`, beside `loader.ini`, says what was loaded and what was not, and why.
+The file `loader.log`, next to `loader.ini` in the folder `1`, `2` or `3`, lists what was loaded, what was not, and why.
 
 | Problem | What to do |
 |---|---|
 | F11 does nothing | Look in `loader.log`. "copy all the files of the loader" means that only `tomb1.dll` was copied. |
-| The menu is not there after an update of the game | The menu and its mods need the build named at the top of this page. With another one they stay off, and the game works as usual. |
+| The menu is gone after a game update | The menu and the mods need the game build named at the top of this page. With any other build they stay off, and the game runs as usual. |
 | A mod cannot be switched on | The reason is below the list: it is for another game, it needs a newer loader, or it is not a 64-bit DLL. |
 | The game closes while starting | The last line with "loading" in `loader.log` names the mod: set it to `0` in `loader.ini`. |
 | A mod stopped while playing | A mod that crashes is usually switched off until the next start; the menu and `loader.log` say why. |

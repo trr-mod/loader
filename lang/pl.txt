@@ -55,4 +55,4 @@ a mod with the same id is already there = mod o tym samym id już istnieje
 it says it cannot run = zgłasza, że nie może działać
 it crashed = uległ awarii
 Windows cannot load the file = Windows nie może wczytać pliku
-TR Mod Loader: in-game menu = TR Mod Loader: menu w grze
+TRR Mod Loader: in-game menu = TRR Mod Loader: menu w grze

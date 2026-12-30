@@ -55,4 +55,4 @@ a mod with the same id is already there = 已有相同 id 的模组
 it says it cannot run = 它报告自己无法运行
 it crashed = 它崩溃了
 Windows cannot load the file = Windows 无法加载该文件
-TR Mod Loader: in-game menu = TR Mod Loader：游戏内菜单
+TRR Mod Loader: in-game menu = TRR Mod Loader：游戏内菜单

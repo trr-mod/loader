@@ -94,7 +94,7 @@ int wmain(int argc, wchar_t** argv) {
     for (size_t i = 1; i < mods().size(); ++i) CHECK(mods()[i].state == (mods()[i].wanted ? MOD_LOADED : MOD_OFF));
 
     const TrmlMod &can = mods()[mods().size() - 2], &cannot = mods().back();
-    CHECK(can.name == L"Rows" && can.version == L"1.0" && can.author == L"TR Mod Loader" && !can.about.empty() && !can.unfit && can.error.empty());
+    CHECK(can.name == L"Rows" && can.version == L"1.0" && can.author == L"TRR Mod Loader" && !can.about.empty() && !can.unfit && can.error.empty());
     const bool other = look != 2;                       // (it is for II)
     CHECK(cannot.name == L"For another game" && cannot.version == L"3.1" && cannot.author == L"Someone" && !cannot.unfit == !other);
     CHECK(mods()[0].rows.back().user == &cannot && mods()[0].rows.back().enabled == !other && mods()[0].rows[mods()[0].rows.size() - 2].enabled);

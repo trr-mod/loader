@@ -30,7 +30,7 @@ What the menu calls the buttons of the controller. With Steam Input every contro
 Automatic = Automatico
 Button = Pulsante
 Press a button… = Premi un pulsante…
-One button or up to three together, then let go. %s cancels. = Un pulsante o fino a tre insieme, poi lascia. %s annulla.
+One button or up to three together, then let go. %s cancels. = Un pulsante o fino a tre insieme, poi rilascia. %s annulla.
 This button is also used by: = Questo pulsante è usato anche da:
 Mods in the mods folder = Mod nella cartella mods
 Loaded = Caricata
@@ -55,4 +55,4 @@ a mod with the same id is already there = c'è già una mod con lo stesso id
 it says it cannot run = segnala di non poter funzionare
 it crashed = è andata in errore
 Windows cannot load the file = Windows non riesce a caricare il file
-TR Mod Loader: in-game menu = TR Mod Loader: menu di gioco
+TRR Mod Loader: in-game menu = TRR Mod Loader: menu di gioco

@@ -1,19 +1,19 @@
-# @TITLE@
+# TRR Mod: @TITLE@
 
-(What the mod does, in a sentence or two. A picture or a GIF helps.) A mod for
-[TR Mod Loader](https://github.com/trr-mod/loader) and **Tomb Raider I-III Remastered**.
+(What the mod does for **Tomb Raider I-III Remastered**, in a sentence or two: 300 characters at most, so that it also fits a mod site's
+short description. A picture or a GIF below it helps.) Requires [TRR Mod: Loader](https://github.com/trr-mod/loader).
 
-Version 0.1. For the Steam build 25209630 of the game, on Windows.
+Version 0.1. For the Steam version of the game on Windows (build 25209630).
 
 ## Install
 
-You need [TR Mod Loader](https://github.com/trr-mod/loader) **@LOADER@ or later** first. Then, with the game closed:
+You need [TRR Mod: Loader](https://github.com/trr-mod/loader) **@LOADER@ or later** installed first. Then, with the game closed:
 
-1. Download the zip from [Releases](../../releases/latest) and extract it anywhere but in the game's folder.
-2. Copy what is in `dist\1` into the game's folder `1` for Tomb Raider I, `dist\2` into `2` for II, `dist\3` into `3` for III. `@NAME@.dll` ends
-   up in `mods`.
-3. Start the game, press F11, open **Loader and mods** and switch on `@NAME@.dll`.
-4. Start the game again.
+1. Download the zip from [Releases](../../releases/latest) and extract it anywhere outside the game's folder.
+2. Copy the contents of `dist\1` into the game's folder `1` for Tomb Raider I, `dist\2` into `2` for II and `dist\3` into `3` for III: you only
+   need the games you play. `@NAME@.dll` ends up in their `mods` folder.
+3. Start the game, press **F11**, open **Loader and mods** and switch on `@NAME@.dll`.
+4. Restart the game.
 
 ## Use
 
@@ -81,4 +81,4 @@ the commits since the last version. A push that does not change the version publ
 
 ## Licence
 
-(To be chosen.) The files in `sdk` come from TR Mod Loader and are MIT: see `sdk\LICENSE`.
+(To be chosen.) The files in `sdk` come from TRR Mod: Loader and are MIT: see `sdk\LICENSE`.

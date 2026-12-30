@@ -85,8 +85,8 @@ static bool overlay_visible() {
         DWORD pid;
         wchar_t c[32], t[32];
         GetWindowThreadProcessId(h, &pid);
-        if (pid == GetCurrentProcessId() && GetClassNameW(h, c, 32) && !wcscmp(c, L"TrModLoader") &&
-            GetWindowTextW(h, t, 32) && !wcscmp(t, L"TR Mod Loader"))
+        if (pid == GetCurrentProcessId() && GetClassNameW(h, c, 32) && !wcscmp(c, L"TrrModLoader") &&
+            GetWindowTextW(h, t, 32) && !wcscmp(t, L"TRR Mod Loader"))
             *reinterpret_cast<bool*>(p) = IsWindowVisible(h);
         return TRUE;
     }, reinterpret_cast<LPARAM>(&v));

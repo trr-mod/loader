@@ -456,11 +456,11 @@ DWORD WINAPI menu_thread(LPVOID) {
     WNDCLASSW wc = {};
     wc.lpfnWndProc = wndproc;
     wc.hInstance = self;
-    wc.lpszClassName = L"TrModLoader";
+    wc.lpszClassName = L"TrrModLoader";
     RegisterClassW(&wc);
     const DWORD ex = WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW;
-    g_wnd = CreateWindowExW(ex, wc.lpszClassName, L"TR Mod Loader", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, self, nullptr);
-    g_ptr = CreateWindowExW(ex, wc.lpszClassName, L"TR Mod Loader pointer", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, self, nullptr);
+    g_wnd = CreateWindowExW(ex, wc.lpszClassName, L"TRR Mod Loader", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, self, nullptr);
+    g_ptr = CreateWindowExW(ex, wc.lpszClassName, L"TRR Mod Loader pointer", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, self, nullptr);
     if (!g_wnd || !g_ptr || !SetTimer(g_wnd, 1, 15, nullptr)) {
         log("menu: no window (%lu); there is no menu", GetLastError());
         return 1;

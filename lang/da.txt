@@ -55,4 +55,4 @@ a mod with the same id is already there = der er allerede en mod med samme id
 it says it cannot run = den melder, at den ikke kan køre
 it crashed = den gik ned
 Windows cannot load the file = Windows kan ikke indlæse filen
-TR Mod Loader: in-game menu = TR Mod Loader: menu i spillet
+TRR Mod Loader: in-game menu = TRR Mod Loader: menu i spillet

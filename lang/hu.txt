@@ -40,7 +40,7 @@ Author: = Szerző:
 It does not use this menu, so it has no page here. = Nem használja ezt a menüt, ezért nincs itt oldala.
 Once it is off, only loader.ini brings it back: core-menu.dll=1 under [mods]. = Ha kikapcsolod, csak a loader.ini hozza vissza: core-menu.dll=1 a [mods] alatt.
 Not running: = Nem fut:
-Start the game again to apply the changes. = A módosításokhoz indítsd újra a játékot.
+Start the game again to apply the changes. = A módosítások érvénybe lépéséhez indítsd újra a játékot.
 Move = Áthelyezés
 Loaded: %d = Betöltve: %d
 With errors: %d = Hibás: %d
@@ -55,4 +55,4 @@ a mod with the same id is already there = már van mod ugyanezzel az azonosító
 it says it cannot run = azt jelzi, hogy nem tud futni
 it crashed = összeomlott
 Windows cannot load the file = a Windows nem tudja betölteni a fájlt
-TR Mod Loader: in-game menu = TR Mod Loader: játékon belüli menü
+TRR Mod Loader: in-game menu = TRR Mod Loader: játékon belüli menü

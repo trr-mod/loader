@@ -43,7 +43,7 @@ static void tap(int vk) {
     Sleep(60);
 }
 static bool visible(const wchar_t* title, RECT* at = nullptr) {
-    HWND h = FindWindowW(L"TrModLoaderView", title);
+    HWND h = FindWindowW(L"TrrModLoaderView", title);
     if (h && at) GetWindowRect(h, at);
     return h && IsWindowVisible(h);
 }

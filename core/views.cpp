@@ -286,7 +286,7 @@ DWORD WINAPI views_thread(LPVOID) {
     WNDCLASSW wc = {};
     wc.lpfnWndProc = wndproc;
     wc.hInstance = self;
-    wc.lpszClassName = L"TrModLoaderView";
+    wc.lpszClassName = L"TrrModLoaderView";
     RegisterClassW(&wc);
     const DWORD ex = WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW;
     for (Item& i : g_items) {

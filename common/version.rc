@@ -9,7 +9,7 @@ BEGIN
         BEGIN
             VALUE "FileDescription", ABOUT
             VALUE "FileVersion", "1.0.0"
-            VALUE "ProductName", "TR Mod Loader"
+            VALUE "ProductName", "TRR Mod Loader"
         END
     END
     BLOCK "VarFileInfo"

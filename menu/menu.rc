@@ -1,2 +1,2 @@
-#define ABOUT "TR Mod Loader: in-game menu"
+#define ABOUT "TRR Mod Loader: in-game menu"
 #include "../common/version.rc"

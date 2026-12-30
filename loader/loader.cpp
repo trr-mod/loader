@@ -26,13 +26,13 @@ void missing_original() {
     const bool it = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_ITALIAN;
     const std::wstring file = g_name + L"_orig.dll";
     const std::wstring text =
-        it ? L"TR Mod Loader: il file originale del gioco (" + file + L") manca o non \u00E8 quello giusto, quindi il gioco non "
+        it ? L"TRR Mod Loader: il file originale del gioco (" + file + L") manca o non \u00E8 quello giusto, quindi il gioco non "
              L"pu\u00F2 partire. Dovrebbe essere qui:\n" + g_dir + L"\n\nPer rimediare: in Steam, propriet\u00E0 del gioco > File "
              L"installati > Verifica integrit\u00E0. Poi reinstalla il loader."
-           : L"TR Mod Loader: the game's own file (" + file + L") is missing or not the right one, so the game cannot start. It "
+           : L"TRR Mod Loader: the game's own file (" + file + L") is missing or not the right one, so the game cannot start. It "
              L"should be here:\n" + g_dir + L"\n\nTo fix it: in Steam, the game's properties > Installed files > Verify integrity. "
              L"Then install the loader again.";
-    MessageBoxW(nullptr, text.c_str(), L"TR Mod Loader", MB_OK | MB_ICONERROR | MB_SETFOREGROUND);
+    MessageBoxW(nullptr, text.c_str(), L"TRR Mod Loader", MB_OK | MB_ICONERROR | MB_SETFOREGROUND);
     ExitProcess(1);
 }
 
@@ -97,7 +97,7 @@ void start(const void* shared) {
     if (started) return;
     started = true;
     log_open(g_dir + L"\\loader.log");
-    log("TR Mod Loader %s, in %s", utf8(TRML_VERSION).c_str(), utf8(g_dir).c_str());
+    log("TRR Mod Loader %s, in %s", utf8(TRML_VERSION).c_str(), utf8(g_dir).c_str());
     std::vector<File> all = files(g_dir + L"\\loader.ini");
     if (std::none_of(all.begin(), all.end(), [](const File& f) { return f.entry.on && !f.missing; })) {
         if (std::all_of(all.begin(), all.end(), [](const File& f) { return f.missing; }))

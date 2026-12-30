@@ -1,5 +1,5 @@
 // What trml.dll says of itself, and the other languages of the loader and the menu (core/lang.h).
-#define ABOUT "TR Mod Loader: what the mods and the menu stand on"
+#define ABOUT "TRR Mod Loader: what the mods and the menu stand on"
 #include "../common/version.rc"
 
 de LANG "lang/de.txt"

@@ -759,7 +759,7 @@ int main() {
     m.device(NAMES_XBOX);
     CHECK(m.view(true).rows[at].value == str(S_NONE_KEY) && !m.view(true).rows[at].bound);
     m.nav(NAV_ENTER);
-    CHECK(m.view(true).rows[at].value == str(S_PAD_ASK) && m.view(true).desc == L"Un pulsante o fino a tre insieme, poi lascia. B annulla.");
+    CHECK(m.view(true).rows[at].value == str(S_PAD_ASK) && m.view(true).desc == L"Un pulsante o fino a tre insieme, poi rilascia. B annulla.");
     CHECK(draw(m, 1920, 1080, (dir + L"pad_waiting.png").c_str()));
     m.button(PAD_LB | PAD_RB | PAD_UP);
     CHECK(m.view(true).rows[at].value == L"LB + RB + \u2191" && value_of(a, "key") == 'K' && best_pad(PAD_LB | PAD_RB | PAD_UP, PAD_UP, false) == 3);

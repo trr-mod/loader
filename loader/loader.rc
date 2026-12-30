@@ -1,2 +1,2 @@
-#define ABOUT "TR Mod Loader: launcher"
+#define ABOUT "TRR Mod Loader: launcher"
 #include "../common/version.rc"

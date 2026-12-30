@@ -129,7 +129,7 @@ static int64_t saves(int64_t) { return 5; }
     CHECK(std::wstring(seen) == L"alfa2.dll alfa3.dll alfa1.dll ");
     for (const char* log : {"1\\loader.log", "2\\loader.log", "3\\loader.log"}) {
         const std::string l = read(log);                // each its own, started once
-        CHECK(l.find("TR Mod Loader") != std::string::npos && l.find("TR Mod Loader") == l.rfind("TR Mod Loader"));
+        CHECK(l.find("TRR Mod Loader") != std::string::npos && l.find("TRR Mod Loader") == l.rfind("TRR Mod Loader"));
         CHECK(l.find("cannot") == std::string::npos && l.find("core-menu.dll: new, added to loader.ini, on") != std::string::npos);
     }
     // A game whose own file is missing does not keep the others from starting.
@@ -196,7 +196,7 @@ int main(int argc, char** argv) {
     HMODULE dll = LoadLibraryW(full(tomb).c_str());
     CHECK(dll != nullptr);
     if (!dll) return finish();
-    CHECK(!logged("TR Mod Loader") && !is_loaded(L"trml.dll"));   // nothing happens before `run`
+    CHECK(!logged("TRR Mod Loader") && !is_loaded(L"trml.dll"));   // nothing happens before `run`
     auto* orig = reinterpret_cast<uint8_t*>(GetModuleHandleW(tomb_orig.c_str()));
     CHECK(orig != nullptr);
     for (const char* e : {"run", "patchSaveIfNeeded"})
@@ -214,10 +214,10 @@ int main(int argc, char** argv) {
         CHECK(f && f(reinterpret_cast<int64_t>(g_shared), 15, -3, 0x99) == 0x1234567890 && g_args);
     }
     const bool untouched = !memcmp(before.data(), code, before.size());
-    CHECK(logged("TR Mod Loader"));
+    CHECK(logged("TRR Mod Loader"));
     const auto list = trml::list_read(ini);
     CHECK(list == want);
-    CHECK(mode == "alone" || (trml::ini_get(ini, "settings", "menu_key") == "F11" && read("loader.ini").find("; TR Mod Loader") == 0));
+    CHECK(mode == "alone" || (trml::ini_get(ini, "settings", "menu_key") == "F11" && read("loader.ini").find("; TRR Mod Loader") == 0));
     wchar_t seen[256] = L"";                            // the generic DLLs, in the order they were loaded
     GetEnvironmentVariableW(L"TRML_SEEN", seen, 256);
     const std::wstring order = seen;

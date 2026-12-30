@@ -317,7 +317,7 @@ View Menu::view(bool in_level) {
         Hold h(model_lock());
         waiting_ = waiting_ && mod().state == MOD_LOADED;
         v.waiting = waiting_;
-        v.eyebrow = L"TR MOD LOADER";
+        v.eyebrow = L"TRR MOD LOADER";
         v.title = str(S_MODS);
         v.sub = str(S_HUB_SUB);
         v.sel = hub_sel_ = std::clamp(hub_sel_, 0, std::max(0, static_cast<int>(list.size()) - 1));
@@ -356,7 +356,7 @@ View Menu::view(bool in_level) {
     Hold h(model_lock());
     const TrmlMod& m = mod();
     v.accent = m.accent;
-    v.eyebrow = L"TR MOD LOADER";
+    v.eyebrow = L"TRR MOD LOADER";
     v.title = say(m, m.title);
     v.sub = page_ == 0 && restart ? str(S_RESTART) : say(m, m.desc);
     if (sub_ >= 0) {                     // (above its title: the page Esc goes back to)
