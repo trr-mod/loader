@@ -15,6 +15,8 @@ Epic Games Store, are not supported yet.
 
 - **Many mods together.** Any number of them, in the order you like, each with its own switch.
 - **One menu for all.** Every mod has a page with its settings, usable with keyboard, mouse or controller.
+- **Other DLL mods too.** The loader also starts mods that were not made for it: copy the DLL into the same folder and switch it on. Such a
+  mod has no page in the menu, but it runs alongside the others.
 - **Your keys and buttons.** Every key can be changed, combined with Ctrl, Shift or Alt, and paired with a controller button.
 - **A look that matches the game.** The menu takes the colours of the game you are playing, and when you switch to the classic graphics it
   changes to the style of the original games.
@@ -36,6 +38,8 @@ Epic Games Store, are not supported yet.
 | [TRR Mod: Outfits Extended](https://github.com/trr-mod/outfits-extended) | all of the game's outfits at any time, and new ones alongside them |
 
 Each mod is a separate download; the loader on its own adds only the menu. To make your own, see [Writing a mod](docs/writing-mods.md).
+
+Mods by other authors that come as a DLL can be loaded too, even if they were not made for this loader: see [Add a mod](#add-a-mod).
 
 ## Install
 
@@ -72,6 +76,11 @@ For the other two games, do the same with `dist\2`, the folder `2` and `tomb2.dl
 
 Mods are loaded from the top of the list down; to move one, hold Shift and press the up or down arrow. Below the list you can read the file,
 version, author and description of the selected mod or, if it cannot run, the reason why.
+
+**Mods not made for this loader.** The same three steps work for any mod that is a 64-bit DLL and starts by itself when it is loaded. It gets
+its own switch in the list, where it is described as not using this menu: it has no page here, so its settings, if it has any, are wherever
+that mod keeps them. Such mods should work, but they have not been tested one by one. A mod that *replaces* `tomb1.dll` cannot be loaded
+this way.
 
 > [!WARNING]
 > A mod is a program, with the same permissions as the game. Install only mods you trust.
@@ -162,7 +171,8 @@ other.dll=0
 <details>
 <summary><b>Other DLLs, and other mod projects</b></summary>
 
-- Any 64-bit DLL that starts by itself can be loaded from `mods`. If it was not made for this loader it is in the list, but it has no page.
+- Any 64-bit DLL that starts by itself can be loaded from `mods`, even if it was not made for this loader: it is in the list with its own
+  switch, but it has no page in the menu.
 - A mod that *replaces* `tomb1.dll`, such as Tomb Raider Remastered Remastered, cannot be loaded from `mods`.
 - Folders inside `mods` are not searched: a mod may keep its own files there.
 
