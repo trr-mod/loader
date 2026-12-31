@@ -10,10 +10,12 @@
 #include "../common/sha256.h"
 #include "../core/classic.h"
 #include "../core/game.h"
+#include "../core/hooks.h"
 #include "../core/input.h"
 #include "../core/keys.h"
 #include "../core/model.h"
 #include "check.h"
+#include "which.h"
 
 using namespace trml;
 
@@ -61,6 +63,105 @@ static int fake_draw() {                             // the picture, then how fa
     return static_cast<int>(ticks - std::exchange(g_control_ticks, ticks));
 }
 
+// A function that begins by reading through rip, as some of GOG's game do: hooked, the game's own still reads the same place.
+static int64_t (*g_far_original)(int64_t) = nullptr;
+static int64_t far_hook(int64_t n) { return g_far_original(n) + 1000; }
+static void entry_through_rip() {
+    uint8_t* const code = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x1000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    CHECK(code != nullptr);
+    if (!code) return;
+    // mov r9, [rip + 0x100 - 7]; lea rax, [r9 + rcx]; ret          and, 16 bytes on, the same with lea r9, [rip + ...]
+    const uint8_t mov[] = {0x4C, 0x8B, 0x0D, 0xF9, 0x00, 0x00, 0x00, 0x49, 0x8D, 0x04, 0x09, 0xC3};
+    const uint8_t lea[] = {0x4C, 0x8D, 0x0D, 0xE9, 0x00, 0x00, 0x00, 0x49, 0x8D, 0x04, 0x09, 0xC3};
+    memcpy(code, mov, sizeof mov);
+    memcpy(code + 16, lea, sizeof lea);
+    const int64_t kept = 70000;
+    memcpy(code + 0x100, &kept, 8);
+    const auto read = reinterpret_cast<int64_t (*)(int64_t)>(code), where = reinterpret_cast<int64_t (*)(int64_t)>(code + 16);
+    const int64_t there = reinterpret_cast<int64_t>(code + 0x100);
+    CHECK(read(5) == 70005 && where(5) == there + 5);
+    const uint8_t wrong[] = {0x4C, 0x8B, 0x0D, 0xF8, 0x00, 0x00, 0x00};
+    void* o = nullptr;
+    CHECK(!patch_entry(code, wrong, 7, reinterpret_cast<void*>(&far_hook), &o) && read(5) == 70005);
+    CHECK(patch_entry(code, mov, 7, reinterpret_cast<void*>(&far_hook), &o));
+    g_far_original = reinterpret_cast<int64_t (*)(int64_t)>(o);
+    CHECK(read(5) == 71005 && g_far_original(5) == 70005);
+    CHECK(patch_entry(code + 16, lea, 7, reinterpret_cast<void*>(&far_hook), &o));
+    g_far_original = reinterpret_cast<int64_t (*)(int64_t)>(o);
+    CHECK(where(5) == there + 1005 && g_far_original(5) == there + 5);
+}
+
+// The game's callers keep things in registers that a function is free to change, where they know that it does not: a hook that is
+// an ordinary function gives them all back. Here a caller keeps five of them and xmm0 across a call with five arguments.
+static int64_t (*g_sum_original)(int64_t, int64_t, int64_t, int64_t, int64_t) = nullptr;
+static void (*g_none_original)(int64_t) = nullptr;
+static double (*g_double_original)(double, double) = nullptr;
+static bool g_arguments = false;
+static void spoil() {
+    asm volatile("xor %%eax, %%eax; xor %%ecx, %%ecx; xor %%edx, %%edx; xor %%r8d, %%r8d; xor %%r9d, %%r9d; xor %%r10d, %%r10d; xor %%r11d, %%r11d;"
+                 "pxor %%xmm0, %%xmm0; pxor %%xmm1, %%xmm1; pxor %%xmm2, %%xmm2; pxor %%xmm3, %%xmm3; pxor %%xmm4, %%xmm4; pxor %%xmm5, %%xmm5"
+                 : : : "rax", "rcx", "rdx", "r8", "r9", "r10", "r11", "xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "xmm5");
+}
+static int64_t sum_hook(int64_t a, int64_t b, int64_t c, int64_t d, int64_t e) {
+    g_arguments = b == 0x333 && c == 0x44 && d == 5 && e == 0x1000000;
+    spoil();
+    const int64_t r = g_sum_original(a, b, c, d, e) + 7;
+    spoil();
+    return r;
+}
+static void none_hook(int64_t a) {
+    g_none_original(a);
+    spoil();
+}
+static double double_hook(double a, double b) {
+    const double r = g_double_original(a, b) * 2;
+    asm volatile("xor %%eax, %%eax; xor %%r11d, %%r11d; pxor %%xmm1, %%xmm1; pxor %%xmm5, %%xmm5" : : : "rax", "r11", "xmm1", "xmm5");
+    return r;
+}
+static void registers_kept() {
+    uint8_t* const code = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x1000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    CHECK(code != nullptr);
+    if (!code) return;
+    const auto put = [&](size_t at, std::initializer_list<uint8_t> bytes) { memcpy(code + at, bytes.begin(), bytes.size()); };
+    // 0x000 sum: mov eax, ecx; add eax, [rsp + 0x28]; ret                               the first argument and the fifth
+    // (what is in rax after the first bytes is still there when the original goes on into the function)
+    const uint8_t sum[] = {0x8B, 0xC1, 0x03, 0x44, 0x24, 0x28};
+    memcpy(code, sum, sizeof sum), code[6] = 0xC3;
+    // 0x100 its caller: sub rsp, 0x38; mov r11, 0x1111; mov r10, 0x2222; mov rdx, 0x333; mov r8, 0x44; mov r9, 5; movq xmm0, rcx;
+    //                   mov qword [rsp + 0x20], 0x1000000; call sum; add rax, r11, r10, rdx, r8, r9; movq rcx, xmm0; add rax, rcx;
+    //                   add rsp, 0x38; ret
+    put(0x100, {0x48, 0x83, 0xEC, 0x38, 0x49, 0xC7, 0xC3, 0x11, 0x11, 0, 0, 0x49, 0xC7, 0xC2, 0x22, 0x22, 0, 0, 0x48, 0xC7, 0xC2, 0x33, 0x03, 0, 0,
+                0x49, 0xC7, 0xC0, 0x44, 0, 0, 0, 0x49, 0xC7, 0xC1, 0x05, 0, 0, 0, 0x66, 0x48, 0x0F, 0x6E, 0xC1,
+                0x48, 0xC7, 0x44, 0x24, 0x20, 0, 0, 0, 0x01, 0xE8, 0xC6, 0xFE, 0xFF, 0xFF,
+                0x4C, 0x01, 0xD8, 0x4C, 0x01, 0xD0, 0x48, 0x01, 0xD0, 0x4C, 0x01, 0xC0, 0x4C, 0x01, 0xC8, 0x66, 0x48, 0x0F, 0x7E, 0xC1, 0x48, 0x01, 0xC8,
+                0x48, 0x83, 0xC4, 0x38, 0xC3});
+    const auto caller = reinterpret_cast<int64_t (*)(int64_t)>(code + 0x100);
+    const int64_t kept = 0x1111 + 0x2222 + 0x333 + 0x44 + 5 + 0x1000000;
+    CHECK(caller(100) == 200 + kept);
+    void* o = nullptr;
+    CHECK(patch_entry(code, sum, sizeof sum, reinterpret_cast<void*>(&sum_hook), &o, TRML_RESULT_INT));
+    g_sum_original = reinterpret_cast<int64_t (*)(int64_t, int64_t, int64_t, int64_t, int64_t)>(o);
+    CHECK(caller(100) == 200 + kept + 7 && g_arguments);
+    // 0x200 nothing: mov [rsp + 8], rcx; ret      0x300 its caller: sub rsp, 0x28; mov rax, 0x7777; call; add rsp, 0x28; ret
+    const uint8_t none[] = {0x48, 0x89, 0x4C, 0x24, 0x08};
+    memcpy(code + 0x200, none, sizeof none), code[0x205] = 0xC3;
+    put(0x300, {0x48, 0x83, 0xEC, 0x28, 0x48, 0xC7, 0xC0, 0x77, 0x77, 0, 0, 0xE8, 0xF0, 0xFE, 0xFF, 0xFF, 0x48, 0x83, 0xC4, 0x28, 0xC3});
+    const auto holder = reinterpret_cast<int64_t (*)()>(code + 0x300);
+    CHECK(holder() == 0x7777);
+    CHECK(patch_entry(code + 0x200, none, sizeof none, reinterpret_cast<void*>(&none_hook), &o, TRML_RESULT_NONE));
+    g_none_original = reinterpret_cast<void (*)(int64_t)>(o);
+    CHECK(holder() == 0x7777);
+    // 0x400 a sum of doubles: addsd xmm0, xmm1; nop; ret
+    const uint8_t doubles[] = {0xF2, 0x0F, 0x58, 0xC1, 0x90};
+    memcpy(code + 0x400, doubles, sizeof doubles), code[0x405] = 0xC3;
+    const auto add = reinterpret_cast<double (*)(double, double)>(code + 0x400);
+    CHECK(add(1.5, 2.25) == 3.75);
+    CHECK(patch_entry(code + 0x400, doubles, sizeof doubles, reinterpret_cast<void*>(&double_hook), &o, TRML_RESULT_FLOAT));
+    g_double_original = reinterpret_cast<double (*)(double, double)>(o);
+    CHECK(add(1.5, 2.25) == 7.5);
+    CHECK(!patch_entry(code + 0x500, doubles, sizeof doubles, reinterpret_cast<void*>(&double_hook), &o, 3));   // no such result
+}
+
 static SHORT g_key = 0;
 static unsigned g_pad = 0;
 static bool g_ctrl = false;
@@ -69,11 +170,15 @@ static int g_presses = 0;
 // <game> <its folder>
 int main(int argc, char** argv) {
     if (argc != 3 || !find_game(atoi(argv[1]))) return 2;
-    const Game& g = *find_game(atoi(argv[1]));
     wchar_t path[MAX_PATH];
-    GetFullPathNameW((L"..\\original" + std::to_wstring(g.number) + L".dll").c_str(), MAX_PATH, path, nullptr);
-    uint8_t sum[32];
-    CHECK(sha256_file(path, sum) && !memcmp(sum, g.sha256, 32));
+    GetFullPathNameW((L"..\\original" + std::to_wstring(atoi(argv[1])) + L".dll").c_str(), MAX_PATH, path, nullptr);
+    const Game* const known = game_of(atoi(argv[1]), path);   // (Steam's or GOG's)
+    CHECK(known != nullptr);
+    if (!known) return finish();
+    const Game& g = *known;
+    printf("%s\n", g.build);
+    entry_through_rip();
+    registers_kept();
     g_dll = reinterpret_cast<uint8_t*>(LoadLibraryW(path));
     CHECK(g_dll != nullptr);
     if (!g_dll) return finish();

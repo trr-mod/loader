@@ -19,6 +19,7 @@
 #include "../core/strings.h"
 #include "../menu/draw.h"
 #include "check.h"
+#include "which.h"
 
 using namespace trml;
 
@@ -54,7 +55,9 @@ int wmain(int argc, wchar_t** argv) {
         const HMODULE own = LoadLibraryExW((dir + L"\\..\\original" + argv[3][0] + L".dll").c_str(), nullptr, DONT_RESOLVE_DLL_REFERENCES);
         CHECK(own);
         game::base = reinterpret_cast<uint8_t*>(own);
-        game::which = find_game(look);
+        game::which = game_of(look, dir + L"\\..\\original" + argv[3][0] + L".dll");   // (Steam's or GOG's)
+        CHECK(game::which != nullptr);
+        if (!game::which) return finish();
         classic::from(game::base, *game::which, std::wstring(argv[3] + 2) + L"\\TEX\\");
         CHECK(classic::ready());
     }

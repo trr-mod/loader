@@ -3,7 +3,7 @@
 (What the mod does for **Tomb Raider I-III Remastered**, in a sentence or two: 300 characters at most, so that it also fits a mod site's
 short description. A picture or a GIF below it helps.) Requires [TRR Mod: Loader](https://github.com/trr-mod/loader).
 
-Version 0.1. For the Steam version of the game on Windows (build 25209630).
+Version 0.1. For the Steam and GOG versions of the game on Windows (Steam build 25209630, GOG build 60089001912254513).
 
 ## Install
 

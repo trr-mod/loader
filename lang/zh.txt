@@ -46,6 +46,7 @@ Loaded: %d = 已加载：%d
 With errors: %d = 有错误：%d
 Mods = 模组
 it is for another game = 它是用于其他游戏的
+it is not made for the game of this store = 它不是为此商店版本的游戏制作的
 it is not a 64-bit DLL = 不是 64 位 DLL
 it needs a newer version of the loader = 它需要更新版本的加载器
 it belongs to another version of the loader = 它属于其他版本的加载器

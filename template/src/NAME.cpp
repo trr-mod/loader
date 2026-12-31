@@ -1,10 +1,13 @@
 // @TITLE@: a page in the loader's menu with a switch, and a count of the seconds played. A mod to start from.
-// The addresses of the game a mod needs go in a table per game, chosen with trml::game(); trml::game_base() + address is where one
-// is in memory, mod.hook(...) puts a function of the mod in the place of one of the game. sdk\trml.hpp has all of it.
+// The addresses of the game a mod needs go in a table per game and build, chosen with trml::game() and trml::build();
+// trml::game_base() + address is where one is in memory, mod.hook(...) puts a function of the mod in the place of one of the
+// game. sdk\trml.hpp has all of it.
 #include "../sdk/trml.hpp"
 
-// The last one: the games it is made for. Leave out one whose addresses the mod needs and does not have yet.
-TRML_MOD("@NAME@", "@TITLE@", "0.1", "@AUTHOR@", TRML_GAME_TR1 | TRML_GAME_TR2 | TRML_GAME_TR3)
+// The last two: the games it is made for, and where they are from: Steam's and GOG's are not the same files, and what is at an
+// address in one is at another in the other (trml::build() says which one runs). Leave out one whose addresses the mod needs and does
+// not have yet.
+TRML_MOD("@NAME@", "@TITLE@", "0.1", "@AUTHOR@", TRML_GAME_TR1 | TRML_GAME_TR2 | TRML_GAME_TR3, TRML_BUILD_STEAM | TRML_BUILD_GOG)
 
 static trml::Value on, played;
 

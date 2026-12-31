@@ -46,6 +46,7 @@ Loaded: %d = Ladattu: %d
 With errors: %d = Virheellisiä: %d
 Mods = Modit
 it is for another game = se on toiselle pelille
+it is not made for the game of this store = sitä ei ole tehty tämän kaupan pelille
 it is not a 64-bit DLL = se ei ole 64-bittinen DLL
 it needs a newer version of the loader = se tarvitsee uudemman version loaderista
 it belongs to another version of the loader = se kuuluu loaderin toiseen versioon

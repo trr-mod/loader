@@ -46,6 +46,7 @@ Loaded: %d = Betöltve: %d
 With errors: %d = Hibás: %d
 Mods = Modok
 it is for another game = másik játékhoz való
+it is not made for the game of this store = nem ennek az áruháznak a játékához készült
 it is not a 64-bit DLL = nem 64 bites DLL
 it needs a newer version of the loader = a loader újabb verziója kell hozzá
 it belongs to another version of the loader = a loader másik verziójához tartozik

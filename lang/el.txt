@@ -46,6 +46,7 @@ Loaded: %d = Φορτωμένα: %d
 With errors: %d = Με σφάλματα: %d
 Mods = Mods
 it is for another game = είναι για άλλο παιχνίδι
+it is not made for the game of this store = δεν είναι φτιαγμένο για το παιχνίδι αυτού του καταστήματος
 it is not a 64-bit DLL = δεν είναι DLL 64 bit
 it needs a newer version of the loader = χρειάζεται νεότερη έκδοση του loader
 it belongs to another version of the loader = ανήκει σε άλλη έκδοση του loader

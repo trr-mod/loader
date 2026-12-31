@@ -28,10 +28,10 @@ void missing_original() {
     const std::wstring text =
         it ? L"TRR Mod Loader: il file originale del gioco (" + file + L") manca o non \u00E8 quello giusto, quindi il gioco non "
              L"pu\u00F2 partire. Dovrebbe essere qui:\n" + g_dir + L"\n\nPer rimediare: in Steam, propriet\u00E0 del gioco > File "
-             L"installati > Verifica integrit\u00E0. Poi reinstalla il loader."
+             L"installati > Verifica integrit\u00E0; in GOG Galaxy, Gestisci installazione > Verifica / Ripara. Poi reinstalla il loader."
            : L"TRR Mod Loader: the game's own file (" + file + L") is missing or not the right one, so the game cannot start. It "
-             L"should be here:\n" + g_dir + L"\n\nTo fix it: in Steam, the game's properties > Installed files > Verify integrity. "
-             L"Then install the loader again.";
+             L"should be here:\n" + g_dir + L"\n\nTo fix it: in Steam, the game's properties > Installed files > Verify integrity; "
+             L"in GOG Galaxy, Manage installation > Verify / Repair. Then install the loader again.";
     MessageBoxW(nullptr, text.c_str(), L"TRR Mod Loader", MB_OK | MB_ICONERROR | MB_SETFOREGROUND);
     ExitProcess(1);
 }

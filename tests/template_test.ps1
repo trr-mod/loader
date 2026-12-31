@@ -22,7 +22,7 @@ $files = Get-ChildItem $dir -Recurse -File -Force | Where-Object FullName -NotLi
 foreach ($f in $files) { Check (-not (Select-String -Path $f.FullName -Pattern '@[A-Z]+@' -CaseSensitive -Quiet)) "a placeholder left in $($f.Name)" }
 foreach ($f in 'src\my_torch.cpp', 'src\my_torch.rc', 'sdk\trml.h', 'sdk\trml.hpp', 'sdk\LICENSE', 'tools\get-toolchain.ps1', 'tools\check-lang.ps1', 'lang\it.txt',
                'tests\check.h', 'tools\version.ps1', 'tools\package.ps1', '.github\workflows\release.yml', '.gitignore', '.gitattributes', 'README.md') { Check (Test-Path "$dir\$f") "$f is there" }
-Check ((Get-Content "$dir\src\my_torch.cpp" -Raw).Contains('TRML_MOD("my_torch", "My torch", "0.1", "Someone", TRML_GAME_TR1 | TRML_GAME_TR2 | TRML_GAME_TR3)')) 'its names'
+Check ((Get-Content "$dir\src\my_torch.cpp" -Raw).Contains('TRML_MOD("my_torch", "My torch", "0.1", "Someone", TRML_GAME_TR1 | TRML_GAME_TR2 | TRML_GAME_TR3, TRML_BUILD_STEAM | TRML_BUILD_GOG)')) 'its names'
 
 $out = & (Get-Process -Id $PID).Path -NoProfile -File "$dir\build.ps1" -Test -Game $Game -Loader "$root\dist" *>&1 | Out-String
 Check ($LASTEXITCODE -eq 0 -and -not (1, 2, 3 | Where-Object { -not (Test-Path "$dir\dist\$_\mods\my_torch.dll") })) 'it builds'

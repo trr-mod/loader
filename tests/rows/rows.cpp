@@ -1,7 +1,7 @@
 // A mod for the tests: one row of every kind, and nothing that changes the game. It is not part of dist\.
 #include "../../sdk/trml.hpp"
 
-TRML_MOD("rows", "Rows", "1.0", "TRR Mod Loader", TRML_GAME_TR1 | TRML_GAME_TR2 | TRML_GAME_TR3)
+TRML_MOD("rows", "Rows", "1.0", "TRR Mod Loader", TRML_GAME_TR1 | TRML_GAME_TR2 | TRML_GAME_TR3, TRML_BUILD_STEAM | TRML_BUILD_GOG)
 
 static trml::Value counting, speed, volume, ticks_text, key_text;
 static int ticks = 0, presses = 0;

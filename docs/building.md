@@ -10,6 +10,13 @@ The first time, the compiler is downloaded into `.toolchain\` (about 180 MB, 700
 The tests work on copies in `build\run-...`; the game's folder is only read. Without the game, the tests that need it are skipped; if it is
 somewhere else, say where with `-Game`. `build\` can be deleted at any time.
 
+The game of Steam and that of GOG are not the same files, and the loader knows both: the tests run on the one `-Game` points to. To try both,
+run them twice:
+
+    .\build.ps1 -Test -Game "C:\GOG Games\Tomb Raider I-III Remastered Starring Lara Croft"
+
+When the game is updated, or to add the game of another store, see [Another build of the game](game-builds.md).
+
 ## What is made
 
 `dist\` has a folder for each game, as in the game's own:
@@ -34,8 +41,8 @@ somewhere else, say where with `-Game`. `build\` can be deleted at any time.
 | `mods` | not there at first: for quick trials, each folder in it becomes a DLL |
 | `template` | what `tools\new-mod.ps1` makes a new mod from |
 | `tests` | the tests |
-| `tools` | the compiler, the check of the translations, the version and the zip, `new-mod.ps1` |
-| `docs` | this guide, the one for mods, and the pictures |
+| `tools` | the compiler, the check of the translations, the version and the zip, `new-mod.ps1`; `xmap`, for another build of the game |
+| `docs` | this guide, the one for mods, the one for [another build of the game](game-builds.md), and the pictures |
 
 ## Translations
 

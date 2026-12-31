@@ -6,7 +6,7 @@ modified.
 
 <p align="center"><img src="docs/menu.gif" width="720" alt="The menu opened in The Great Wall: choosing a page and switching on two cheats"></p>
 
-Version 1.0.0. For the Steam version of the game on Windows (build 25209630).
+Version 1.1.0. For the Steam and GOG versions of the game on Windows (Steam build 25209630, GOG build 60089001912254513).
 
 **[Download](https://github.com/trr-mod/loader/releases/latest)** · [Install](#install) · [Mods](#mods) · [Using the menu](#using-the-menu) · [Troubleshooting](#troubleshooting) · [Write a mod](docs/writing-mods.md)
 
@@ -36,7 +36,8 @@ Each one is a separate download. To make your own, see [Writing a mod](docs/writ
 ## Install
 
 The three games are in three folders, `1`, `2` and `3`, inside the game's folder, and each needs its own copy of the loader: install it only
-for the games you want. To open the game's folder from Steam: right click the game, *Manage*, *Browse local files*.
+for the games you want. To open the game's folder from Steam: right click the game, *Manage*, *Browse local files*. From GOG Galaxy: the game's
+page, the settings button beside *Play*, *Manage installation*, *Show folder*.
 
 1. Close the game. Download the zip from [Releases](https://github.com/trr-mod/loader/releases/latest) and extract it anywhere outside the
    game's folder.
@@ -124,7 +125,7 @@ The file `loader.log`, next to `loader.ini` in the folder `1`, `2` or `3`, lists
 | Problem | What to do |
 |---|---|
 | F11 does nothing | Look in `loader.log`. "copy all the files of the loader" means that only `tomb1.dll` was copied. |
-| The menu is gone after a game update | The menu and the mods need the game build named at the top of this page. With any other build they stay off, and the game runs as usual. |
+| The menu is gone after a game update | The menu and the mods need one of the game builds named at the top of this page. With any other build they stay off, and the game runs as usual. |
 | A mod cannot be switched on | The reason is below the list: it is for another game, it needs a newer loader, or it is not a 64-bit DLL. |
 | The game closes while starting | The last line with "loading" in `loader.log` names the mod: set it to `0` in `loader.ini`. |
 | A mod stopped while playing | A mod that crashes is usually switched off until the next start; the menu and `loader.log` say why. |

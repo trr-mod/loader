@@ -46,6 +46,7 @@ Loaded: %d = Завантажено: %d
 With errors: %d = З помилками: %d
 Mods = Моди
 it is for another game = він для іншої гри
+it is not made for the game of this store = він не призначений для гри з цього магазину
 it is not a 64-bit DLL = це не 64-розрядна DLL
 it needs a newer version of the loader = йому потрібна новіша версія завантажувача
 it belongs to another version of the loader = він належить до іншої версії завантажувача

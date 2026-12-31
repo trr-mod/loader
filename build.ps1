@@ -13,7 +13,7 @@ $bin = & "$PSScriptRoot\tools\get-toolchain.ps1"
 $env:PATH = "$bin;$env:PATH"
 
 $dirs = @('dist\1\mods', 'dist\2\mods', 'dist\3\mods', 'build\tests', 'build\obj\loader', 'build\obj\core', 'build\obj\menu',
-          'build\obj\common', 'build\obj\tests\rows')
+          'build\obj\common', 'build\obj\tests\rows', 'build\obj\tools\xmap', 'build\tools')
 # (mods\ is only there when somebody tries a mod in it: README.md)
 $mods = @(Get-ChildItem mods -Directory -ErrorAction Ignore)
 $dirs += $mods | ForEach-Object { "build\obj\mods\$($_.Name)" }
@@ -40,11 +40,11 @@ if (-not $Test) { exit 0 }
 # (nothing is deleted here; build\ can be thrown away at any time).
 $scratch = "$PSScriptRoot\build\run-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
 New-Item -ItemType Directory $scratch | Out-Null
-$supported = @{ 1 = '979990F9'; 2 = 'C91E8FE7'; 3 = '067A1861' }   # how the SHA-256 of the supported builds starts (common\games.h has all of it)
+$supported = @{ 1 = '979990F9', '5BB06D27'; 2 = 'C91E8FE7', '961B9E39'; 3 = '067A1861', '76F41250' }   # how the SHA-256 of the supported builds starts, Steam's and GOG's (common\games.h has all of it)
 $own = foreach ($n in 1, 2, 3) {
     # (with a loader installed the game's own file is tombN_orig.dll)
     $f = @("$Game\$n\tomb${n}_orig.dll", "$Game\$n\tomb$n.dll") | Where-Object { Test-Path $_ } |
-        Where-Object { (Get-FileHash $_ -Algorithm SHA256).Hash.StartsWith($supported[$n]) } | Select-Object -First 1
+        Where-Object { $sum = (Get-FileHash $_ -Algorithm SHA256).Hash; $supported[$n] | Where-Object { $sum.StartsWith($_) } } | Select-Object -First 1
     if ($f) { Copy-Item $f "$scratch\original$n.dll"; $n }
 }
 function Skip($what) { Write-Host "SKIPPED: $what (not found in $Game; give the game's folder with -Game)" -ForegroundColor Yellow }
@@ -75,6 +75,8 @@ foreach ($n in 1, 2, 3) {
 # The template makes a mod that builds and runs in this loader.
 $runs += @{ Name = 'template'; File = (Get-Process -Id $PID).Path
             Args = @('-NoProfile', '-File', "`"$PSScriptRoot\tests\template_test.ps1`"", '-Game', "`"$Game`"") }
+# The tool that finds the addresses of another build of the game, on two builds of a small program of its own.
+$runs += @{ Name = 'xmap'; File = (Get-Process -Id $PID).Path; Args = @('-NoProfile', '-File', "`"$PSScriptRoot\tests\xmap_test.ps1`"") }
 
 $running = foreach ($r in $runs) {
     $dir = "$scratch\$($r.Name)"

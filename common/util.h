@@ -11,7 +11,7 @@
 #include <atomic>
 #include <string>
 
-#define TRML_VERSION L"1.0.0"
+#define TRML_VERSION L"1.1.0"
 
 namespace trml {
 

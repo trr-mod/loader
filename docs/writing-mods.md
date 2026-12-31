@@ -37,7 +37,8 @@ folders of `dist\1`, `dist\2` and `dist\3`.
 ```cpp
 #include "../../sdk/trml.hpp"
 
-TRML_MOD("hello", "Hello", "1.0", "me", TRML_GAME_TR1)   // id, name, version, author, games
+// id, name, version, author, games, builds
+TRML_MOD("hello", "Hello", "1.0", "me", TRML_GAME_TR1, TRML_BUILD_STEAM | TRML_BUILD_GOG)
 
 static trml::Value on;
 
@@ -82,9 +83,18 @@ For what the mod draws or puts together itself, ask with `trml::tr("...")`.
 ## Changing the game
 
 `mod.hook(...)` puts a function of the mod in the place of one of the game, after checking that its first bytes are the expected ones. The
-cheats use it for fire, slopes and shots.
+cheats use it for fire, slopes and shots. The bytes are whole instructions that do not depend on where they are; only the very first one
+may read through `rip` (a `mov` or `lea` of a 64-bit register, 7 bytes), as some functions of GOG's game begin.
 
 The addresses of the game are not in the SDK: each mod keeps its own.
+
+**Steam and GOG.** The game of Steam and that of GOG are built from the same source, but they are not the same files: the structures are the
+same, but what is at an address in one is at another address in the other, and a function may begin with other bytes. A mod that goes by
+addresses keeps a table for each, and asks `trml::build()` which one runs (`TRML_BUILD_STEAM`, `TRML_BUILD_GOG`). The last value of `TRML_MOD`
+names the builds the mod is made for: on another one the loader does not start it, and the menu says why. A mod that needs no address of
+the game is for both. GOG's game comes with its PDB files, in its `pdb` folder: they name every function and variable.
+[Another build of the game](game-builds.md) says how the addresses of one build are found in another, and what else to check where the mod
+hooks the game.
 
 ## Drawing on the screen
 

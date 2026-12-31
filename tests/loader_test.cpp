@@ -13,6 +13,7 @@
 #include "../common/modlist.h"
 #include "../common/util.h"
 #include "check.h"
+#include "which.h"
 
 using trml::ListEntry;
 using trml::wide;
@@ -113,7 +114,10 @@ static int64_t saves(int64_t) { return 5; }
         if (!dll[n] || !orig) end();
         replace(reinterpret_cast<void*>(GetProcAddress(orig, "run")), reinterpret_cast<void*>(own_run[n]));
         replace(reinterpret_cast<void*>(GetProcAddress(orig, "patchSaveIfNeeded")), reinterpret_cast<void*>(&saves));
-        *reinterpret_cast<uint8_t**>(reinterpret_cast<uint8_t*>(orig) + trml::find_game(n)->iface) = g_shared;
+        const trml::Game* const game = game_of(n, full(tomb + L"_orig.dll"));
+        CHECK(game != nullptr);
+        if (!game) end();
+        *reinterpret_cast<uint8_t**>(reinterpret_cast<uint8_t*>(orig) + game->iface) = g_shared;
     }
     for (int n = 1; n <= 3; ++n) CHECK(entry(dll[n], "patchSaveIfNeeded")(0, 0, 0, 0) == 5);
     CHECK(!is_loaded(L"trml.dll"));
@@ -142,7 +146,7 @@ static int64_t saves(int64_t) { return 5; }
 
 int main(int argc, char** argv) {
     if (argc != 3) return 2;
-    const trml::Game* const game = trml::find_game(atoi(argv[1]));
+    const trml::Game* const game = game_of(atoi(argv[1]), full(L"..\\original" + std::to_wstring(atoi(argv[1])) + L".dll"));   // (Steam's or GOG's)
     if (!game) return 2;
     const std::string mode = argv[2];
     const std::wstring n = std::to_wstring(game->number), tomb = L"tomb" + n + L".dll", tomb_orig = L"tomb" + n + L"_orig.dll";
@@ -178,7 +182,7 @@ int main(int argc, char** argv) {
         CHECK(trml::list_write(ini, want));
     } else {
         want = {{L"core-menu.dll", true}, {L"gone.dll", true}, {L"rows.dll", true}, {L"gone-off.dll", false}};
-        for (const char* b : {"init", "tick", "key", "api", "dup", "game"}) {
+        for (const char* b : {"init", "tick", "key", "api", "dup", "game", "steam", "gog", "old"}) {
             const std::wstring n = L"bad_" + wide(b) + L".dll";
             copy(tests + n, L"mods\\" + n);
             want.push_back({n, true});
@@ -262,6 +266,13 @@ int main(int argc, char** argv) {
         CHECK(logged("newer.dll: it cannot be switched on: it needs a newer version of the loader"));
         CHECK(logged("other.dll: it cannot be switched on: it is for another game"));
         CHECK(logged("words.dll: it cannot be switched on: it is not a 64-bit DLL"));
+        // A mod is for the game of the stores it names; one made before there was any but Steam's is for that.
+        const bool steam = game->store == TRML_BUILD_STEAM;
+        const char* const elsewhere = ": it is not made for the game of this store (Steam, GOG)";
+        CHECK(logged(steam ? "mod 'bad_steam' 1 (bad_steam.dll): running, 1 rows" : "mod 'bad_gog' 1 (bad_gog.dll): running, 1 rows"));
+        CHECK(logged((std::string("mod '") + (steam ? "bad_gog.dll" : "bad_steam.dll") + "'" + elsewhere).c_str()));
+        CHECK(!logged(steam ? "mod 'bad_gog' 1" : "mod 'bad_steam' 1") && !logged((std::string(steam ? "bad_steam.dll'" : "bad_gog.dll'") + elsewhere).c_str()));
+        CHECK(logged("mod 'bad_old' 1 (bad_old.dll): running, 0 rows") == steam && logged((std::string("mod 'bad_old.dll'") + elsewhere).c_str()) == !steam);
         // The tick that crashes: called once, switched off, and the game's own code still runs every time.
         static int lara = 0;
         replace(orig + game->lara_control, reinterpret_cast<void*>(+[] { ++lara; }));

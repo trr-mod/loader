@@ -46,6 +46,7 @@ Loaded: %d = Geladen: %d
 With errors: %d = Met fouten: %d
 Mods = Mods
 it is for another game = hij is voor een ander spel
+it is not made for the game of this store = hij is niet gemaakt voor het spel van deze winkel
 it is not a 64-bit DLL = het is geen 64-bits DLL
 it needs a newer version of the loader = hij heeft een nieuwere versie van de loader nodig
 it belongs to another version of the loader = hij hoort bij een andere versie van de loader

@@ -46,6 +46,7 @@ Loaded: %d = Yüklenen: %d
 With errors: %d = Hatalı: %d
 Mods = Modlar
 it is for another game = başka bir oyun için
+it is not made for the game of this store = bu mağazanın oyunu için yapılmamış
 it is not a 64-bit DLL = 64 bit bir DLL değil
 it needs a newer version of the loader = loader'ın daha yeni bir sürümü gerekiyor
 it belongs to another version of the loader = loader'ın başka bir sürümüne ait

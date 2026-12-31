@@ -46,6 +46,7 @@ Loaded: %d = Načítané: %d
 With errors: %d = S chybami: %d
 Mods = Mody
 it is for another game = je určený pre inú hru
+it is not made for the game of this store = nie je určený pre hru z tohto obchodu
 it is not a 64-bit DLL = nie je to 64-bitová knižnica DLL
 it needs a newer version of the loader = potrebuje novšiu verziu loadera
 it belongs to another version of the loader = patrí k inej verzii loadera

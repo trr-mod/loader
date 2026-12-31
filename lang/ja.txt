@@ -46,6 +46,7 @@ Loaded: %d = 読み込み済み：%d
 With errors: %d = エラー：%d
 Mods = MOD
 it is for another game = 別のゲーム用です
+it is not made for the game of this store = このストア版のゲーム用ではありません
 it is not a 64-bit DLL = 64ビットのDLLではありません
 it needs a newer version of the loader = より新しいローダーが必要です
 it belongs to another version of the loader = 別のバージョンのローダーのものです

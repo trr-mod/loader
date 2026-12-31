@@ -77,13 +77,23 @@ int host_value_text(TrmlMod* m, const char* id, char* out, int size) {
     return row >= 0;
 }
 
-int host_hook(TrmlMod* m, uint32_t rva, const uint8_t* expect, int32_t size, const void* fn, void** original) {
+int hook_as(TrmlMod* m, uint32_t rva, const uint8_t* expect, int32_t size, const void* fn, void** original, int kept) {
     if (m->describing && expect && size > 0 && fn && original &&
-        patch_entry(game::base + rva, expect, static_cast<size_t>(size), fn, original))
+        patch_entry(game::base + rva, expect, static_cast<size_t>(size), fn, original, kept))
         return 1;
     log("mod '%s': hook at +0x%X refused", m->id.c_str(), rva);
     return 0;
 }
+int host_hook(TrmlMod* m, uint32_t rva, const uint8_t* expect, int32_t size, const void* fn, void** original) {
+    return hook_as(m, rva, expect, size, fn, original, -1);
+}
+int host_hook_kept(TrmlMod* m, uint32_t rva, const uint8_t* expect, int32_t size, const void* fn, void** original, int32_t result) {
+    if (result >= TRML_RESULT_NONE && result <= TRML_RESULT_FLOAT) return hook_as(m, rva, expect, size, fn, original, result);
+    log("mod '%s': hook at +0x%X refused", m->id.c_str(), rva);
+    return 0;
+}
+
+uint32_t host_build() { return game::which->store; }
 
 int host_classic() { return game::classic(); }
 classic::Picture picture_of(const TrmlFrame& f) { return {f.pixels, f.w, f.h}; }
@@ -107,7 +117,7 @@ int host_box(const TrmlFrame* f, const TrmlRect* r, int32_t kind, int32_t alpha)
 const TrmlHost kHost = {sizeof(TrmlHost), TRML_API,      host_log,    host_page,     host_row,  host_get,  host_set,
                         host_set_text,    host_set_enabled, host_on_tick, host_in_level, host_game, host_base, host_language,
                         host_view,        host_show,     host_value_text, host_hook,  host_text,
-                        host_set_desc,    host_classic,  host_write,  host_box};
+                        host_set_desc,    host_classic,  host_write,  host_box,       host_build, host_hook_kept};
 
 // ---- starting one ----
 
@@ -131,6 +141,8 @@ void introduce(TrmlMod& m, const TrmlModInfo& i) {
 std::string unfit(const TrmlModInfo& i) {
     if (i.api > TRML_API) return "it needs a newer version of the loader";
     if (!(i.games & game::which->bit)) return "it is for another game";
+    // (Before api 8 there was Steam's game only, and no mod said which one it was for.)
+    if (!((i.api >= 8 ? i.builds : TRML_BUILD_STEAM) & game::which->store)) return "it is not made for the game of this store (Steam, GOG)";
     if (!valid_id(i.id) || !i.name || std::string(i.id) == "loader") return "its description is broken";
     return "";
 }

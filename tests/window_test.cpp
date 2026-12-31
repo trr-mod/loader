@@ -12,6 +12,7 @@
 #include "../menu/draw.h"
 #include "../menu/window.h"
 #include "check.h"
+#include "which.h"
 
 using namespace trml;
 
@@ -196,7 +197,10 @@ int main(int argc, char** argv) {
     if (argc == 2) {
         const auto* own = reinterpret_cast<const uint8_t*>(LoadLibraryExW(L"..\\original1.dll", nullptr, DONT_RESOLVE_DLL_REFERENCES));
         CHECK(own);
-        classic::from(own, *find_game(1), wide(argv[1]) + L"\\TEX\\");
+        const Game* const game = game_of(1, L"..\\original1.dll");   // (Steam's or GOG's)
+        CHECK(game != nullptr);
+        if (!game) return finish();
+        classic::from(own, *game, wide(argv[1]) + L"\\TEX\\");
         CHECK(classic::ready());
         const auto back = [] {
             float x = 0, y = 0;
