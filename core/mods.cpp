@@ -142,7 +142,7 @@ std::string unfit(const TrmlModInfo& i) {
     if (i.api > TRML_API) return "it needs a newer version of the loader";
     if (!(i.games & game::which->bit)) return "it is for another game";
     // (Before api 8 there was Steam's game only, and no mod said which one it was for.)
-    if (!((i.api >= 8 ? i.builds : TRML_BUILD_STEAM) & game::which->store)) return "it is not made for the game of this store (Steam, GOG)";
+    if (!((i.api >= 8 ? i.builds : TRML_BUILD_STEAM) & game::which->store)) return "it is for the game from another store (Steam, GOG)";
     if (!valid_id(i.id) || !i.name || std::string(i.id) == "loader") return "its description is broken";
     return "";
 }

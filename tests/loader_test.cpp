@@ -268,7 +268,7 @@ int main(int argc, char** argv) {
         CHECK(logged("words.dll: it cannot be switched on: it is not a 64-bit DLL"));
         // A mod is for the game of the stores it names; one made before there was any but Steam's is for that.
         const bool steam = game->store == TRML_BUILD_STEAM;
-        const char* const elsewhere = ": it is not made for the game of this store (Steam, GOG)";
+        const char* const elsewhere = ": it is for the game from another store (Steam, GOG)";
         CHECK(logged(steam ? "mod 'bad_steam' 1 (bad_steam.dll): running, 1 rows" : "mod 'bad_gog' 1 (bad_gog.dll): running, 1 rows"));
         CHECK(logged((std::string("mod '") + (steam ? "bad_gog.dll" : "bad_steam.dll") + "'" + elsewhere).c_str()));
         CHECK(!logged(steam ? "mod 'bad_gog' 1" : "mod 'bad_steam' 1") && !logged((std::string(steam ? "bad_steam.dll'" : "bad_gog.dll'") + elsewhere).c_str()));
